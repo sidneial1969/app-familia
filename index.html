@@ -498,7 +498,7 @@ import {
 // VERSÃO — atualize a cada publicação
 // =====================================================================
 const APP_VERSION = "1.14.0";
-const APP_BUILD = "03/12/2026 14:20";
+const APP_BUILD = "03/12/2026 14:30";
 const CHANGELOG = [
   { v: "1.14.0", d: APP_BUILD, items: [
     "🧾 Ler cupom fiscal pela foto (inteligência artificial lê itens e valores) ou pelo QR Code (onde a Sefaz permitir)",
@@ -2163,7 +2163,8 @@ async function receiptReview(r) {
     if (r.chave && p.receiptKey === r.chave) already = p;
   }
   if (!storeName) storeName = r.fonte === "foto" ? rcPretty(r.loja) : "";
-  const pendingItems = S.items.filter((i) => !i.done), usedItems = new Set(), usedStock = new Set();
+  // Itens da lista ainda não ligados a um cupom (primeiro os que faltam comprar, depois os já marcados)
+  const pendingItems = S.items.filter((i) => !i.receiptKey).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)), usedItems = new Set(), usedStock = new Set();
   const byCode = (arr, code) => code && code.length >= 8 && validGtin(code) ? arr.find((x) => x.barcode && gtinVariants(code).includes(x.barcode)) : null;
   for (const row of rows) {
     const ak = alias[normKey(row.desc)];
@@ -2178,7 +2179,7 @@ async function receiptReview(r) {
     row.item = pick(pendingItems, usedItems);
     row.stock = pick(S.stock, usedStock);
     row.name = row.item?.name || row.stock?.name || ak || "";
-    row.on = true; row.toList = true; row.toStock = !!row.stock;
+    row.on = true; row.toList = true; row.toStock = !!row.stock && !(row.item?.done && row.item?.stocked);
   }
   // Nomes do catálogo da família para os códigos de barras ainda sem nome
   await Promise.all(rows.filter((x) => !x.name && validGtin(x.code)).map(async (x) => { const c = await catalogGet(x.code).catch(() => null); if (c?.name) x.name = c.name; }));
@@ -2209,7 +2210,7 @@ async function receiptReview(r) {
             <input data-name="${i}" value="${esc(x.name)}" style="margin:6px 0;padding:7px 10px;font-weight:650" ${x.on ? "" : "disabled"}>
             <div class="row small" style="gap:6px;flex-wrap:wrap">
               <span class="muted">${numStr(x.qty)} ${esc(x.unit)} × ${money(x.price)}</span>
-              ${x.item ? `<span class="pill ok">🛒 na lista</span>` : ""}${x.stock ? `<span class="pill brand">📦 estoque: ${numStr(x.stock.qty)} ${esc(x.stock.unit || "un")}</span>` : ""}
+              ${x.item ? `<span class="pill ok">🛒 ${x.item.done ? "já marcado na lista" : "na lista"}</span>` : ""}${x.item?.done && x.item?.stocked ? `<span class="pill">📦 já somado no estoque</span>` : ""}${x.stock ? `<span class="pill brand">📦 estoque: ${numStr(x.stock.qty)} ${esc(x.stock.unit || "un")}</span>` : ""}
             </div>
             <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
               <button class="btn small ${x.toList ? "primary" : "ghost"}" data-tl="${i}" ${x.on ? "" : "disabled"}>${x.toList ? "✓" : "○"} Comprado na lista</button>
@@ -2246,9 +2247,9 @@ async function receiptReview(r) {
           }
           if (x.toList) {
             if (x.item) {
-              await updateDoc(doc(db, "groups", listId, "items", x.item.id), { done: true, doneAt: serverTimestamp(), doneByName: S.myName, price: x.price, store, qty: x.qty, unit: x.unit, stocked: stocked || !!x.item.stocked, ...(x.item.barcode || !barcode ? {} : { barcode }) });
+              await updateDoc(doc(db, "groups", listId, "items", x.item.id), { done: true, ...(x.item.done ? {} : { doneAt: serverTimestamp(), doneByName: S.myName }), price: x.price, store, qty: x.qty, unit: x.unit, stocked: stocked || !!x.item.stocked, receiptKey: r.chave || "cupom", ...(x.item.barcode || !barcode ? {} : { barcode }) });
             } else {
-              await addDoc(collection(db, "groups", listId, "items"), { name, qty: x.qty, unit: x.unit, price: x.price, store, barcode, photo: "", imageUrl: "", notes: "", done: true, doneAt: serverTimestamp(), doneByName: S.myName, stocked, fromReceipt: true, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
+              await addDoc(collection(db, "groups", listId, "items"), { name, qty: x.qty, unit: x.unit, price: x.price, store, barcode, photo: "", imageUrl: "", notes: "", done: true, doneAt: serverTimestamp(), doneByName: S.myName, stocked, fromReceipt: true, receiptKey: r.chave || "cupom", createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
             }
             marked++;
           }
