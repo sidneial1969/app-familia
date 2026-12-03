@@ -471,10 +471,11 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.6.0";
-const APP_BUILD = "02/12/2026 23:53";
+const APP_VERSION = "1.6.1";
+const APP_BUILD = "02/12/2026 23:56";
 const CHANGELOG = [
-  { v: "1.6.0", d: APP_BUILD, items: [
+  { v: "1.6.1", d: APP_BUILD, items: ["iPhone: a exportação abre direto o convite do Calendário (\"Adicionar todos\"), com instruções passo a passo"] },
+  { v: "1.6.0", d: "02/12/2026 23:53", items: [
     "Exportar agenda: envia vários eventos de uma vez para o📱 Calendário do iPhone ou para o Google Agenda, com lembretes",
     "Escolha quais calendários e o período (de hoje em diante, 3 meses, 12 meses ou tudo)",
     "Cada evento também tem os botões Google Agenda e📱 Calendário do iPhone",
@@ -1123,7 +1124,8 @@ function saveIcs(text, filename) {
   const blob = new Blob([text], { type: "text/calendar;charset=utf-8" });
   const file = new File([blob], filename, { type: "text/calendar" });
   // No celular, abre o "Compartilhar/Abrir com" (iPhone: Calendário; Android: Google Agenda)
-  if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/.test(navigator.userAgent)) {
+  // iPhone/iPad: abrir o arquivo faz o próprio iPhone mostrar "Adicionar todos" ao Calendário
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android/.test(navigator.userAgent)) {
     return navigator.share({ files: [file], title: filename }).catch(() => downloadBlob(blob, filename));
   }
   downloadBlob(blob, filename);
@@ -1157,7 +1159,7 @@ function exportModal() {
       <button class="btn ${isIOS ? "" : "primary"} block" id="xGoogle">📅 Google Agenda</button>
     </div>
     <div class="dica" id="xHelp" style="margin-top:14px">
-      <b>iPhone:</b> toque no botão do iPhone, escolha <b>Calendário</b> (ou abra o arquivo baixado) e toque em <b>Adicionar todos</b>.<br>
+      <b>iPhone (use o Safari):</b> toque em <b>📱 Calendário do iPhone</b> → no aviso, toque em <b>Permitir</b> ou <b>Ver</b> → aparece a lista de eventos → toque em <b>Adicionar todos</b> → escolha o calendário → <b>OK</b>. Se o arquivo for para <b>Downloads</b>, abra o app <b>Arquivos</b> → Downloads → toque no arquivo → Adicionar todos.<br>
       <b>Google Agenda:</b> o app baixa o arquivo e abre a página de importação do Google. Lá: <b>Selecionar arquivo do computador</b> → escolha o arquivo baixado → escolha a agenda → <b>Importar</b>. Pelo celular, abra no navegador em <b>modo computador</b> (o app do Google Agenda não importa arquivos).
     </div>
     <p class="muted small">É uma cópia: o que mudar depois no App Família não muda sozinho lá. Exporte de novo quando quiser atualizar (eventos repetidos são reconhecidos e não duplicam no iPhone).</p>
