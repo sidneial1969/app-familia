@@ -436,7 +436,7 @@ function startData() {
 
   let gotGroups = false, gotInv = !verified;
   S.unsub.groups = onSnapshot(query(collection(db, "groups"), where("memberIds", "array-contains", u.uid)), { includeMetadataChanges: true }, (snap) => {
-    S.groups = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    S.groups = snap.docs.map((d) => ({ id: d.id, _pending: d.metadata.hasPendingWrites, ...d.data() }));
     if (!snap.metadata.fromCache) { gotGroups = true; maybeBootstrap(gotGroups, gotInv); }
     onGroupsChanged();
   }, (e) => toast(errMsg(e)));
@@ -478,6 +478,14 @@ function onGroupsChanged() {
   renderAll();
 }
 
+// Se a leitura for negada logo após criar um grupo, tenta de novo
+const retries = {};
+function retryLater(name, fn) {
+  retries[name] = (retries[name] || 0) + 1;
+  if (retries[name] > 5) return;
+  setTimeout(fn, 1500 * retries[name]);
+}
+
 // ---------- Agenda ----------
 function monthRange() {
   const first = new Date(S.month);
@@ -488,7 +496,7 @@ function monthRange() {
 let eventsSubKey = "";
 function subscribeEvents() {
   const [start, end] = monthRange();
-  const cals = calendars();
+  const cals = calendars().filter((c) => !c._pending);
   const key = cals.map((c) => c.id).join(",") + "|" + ymd(start);
   if (key === eventsSubKey) return;
   eventsSubKey = key;
@@ -499,7 +507,7 @@ function subscribeEvents() {
     S.unsub.events.push(onSnapshot(q, (snap) => {
       S.events[c.id] = snap.docs.map((d) => ({ id: d.id, calId: c.id, ...d.data() }));
       renderAgenda();
-    }, (e) => console.warn(e)));
+    }, (e) => { console.warn(e); retryLater("events", () => { eventsSubKey = ""; subscribeEvents(); }); }));
   });
 }
 function visibleEvents() {
@@ -707,6 +715,7 @@ setInterval(checkReminders, 30000);
 // ---------- Compras ----------
 let itemsSubId = null;
 function subscribeItems() {
+  if (groupById(S.currentList)?._pending) return;
   if (itemsSubId === S.currentList) return;
   itemsSubId = S.currentList;
   S.unsub.items?.(); S.items = [];
@@ -715,7 +724,7 @@ function subscribeItems() {
   S.unsub.items = onSnapshot(collection(db, "groups", S.currentList, "items"), (snap) => {
     S.items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderCompras();
-  }, (e) => console.warn(e));
+  }, (e) => { console.warn(e); retryLater("items", () => { itemsSubId = null; subscribeItems(); }); });
 }
 function itemRow(it, editable) {
   const img = it.photo || it.imageUrl;
