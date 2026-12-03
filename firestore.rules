@@ -50,6 +50,16 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
+    // Catálogo de produtos da família (código de barras -> nome e foto)
+    match /catalog/{code} {
+      allow read: if signedIn();
+      allow create, update: if active()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() < 200;
+      allow delete: if isAdmin();
+    }
+
     // Contagens do painel do administrador
     match /{path=**}/events/{id} { allow read: if isAdmin(); }
     match /{path=**}/items/{id} { allow read: if isAdmin(); }

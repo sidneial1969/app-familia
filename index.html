@@ -350,10 +350,14 @@
         </div>
         <div class="addbar">
           <input type="search" id="stockSearch" placeholder="Buscar no estoque…">
-          <button class="icon-btn" id="btnStockScan" title="Dar baixa pelo código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
+          <button class="icon-btn" id="btnStockScan" title="Ler código de barras (entrada ou baixa)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
           <button class="go" id="btnStockAdd" title="Cadastrar item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
-        <div class="chips" id="stockFilters" style="margin-top:10px"></div>
+        <div class="grid2" style="margin-top:10px">
+          <button class="btn" id="btnStockScan2">📷 Ler código (entrada/baixa)</button>
+          <button class="btn primary" id="btnStockAdd2">＋ Cadastrar item</button>
+        </div>
+        <div class="chips" id="stockFilters" style="margin-top:12px"></div>
         <div class="card flush" id="stockList"></div>
         <button class="btn block" id="btnMoves" style="margin-top:6px">🕘 Histórico de movimentações</button>
       </div>
@@ -435,10 +439,17 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.2.1";
-const APP_BUILD = "02/12/2026 21:59";
+const APP_VERSION = "1.3.0";
+const APP_BUILD = "02/12/2026 22:45";
 const CHANGELOG = [
-  { v: "1.2.1", d: APP_BUILD, items: ["Novo ícone do aplicativo (código de barras, carrinho, calendário e casa)"] },
+  { v: "1.3.0", d: APP_BUILD, items: [
+    "Leitor de código de barras mais preciso: quadro maior, foco contínuo, alta resolução e conferência do dígito verificador",
+    "Busca do produto em 4 bases públicas (alimentos, higiene/beleza, produtos em geral e pet)",
+    "Catálogo da família: produto digitado uma vez fica reconhecido para todos nas próximas leituras",
+    "Depois de ler o código, você escolhe: lançar no estoque, dar entrada/baixa ou pôr na lista de compras",
+    "Botões \"Ler código\" e \"Cadastrar item\" bem visíveis na aba Estoque",
+  ] },
+  { v: "1.2.1", d: "02/12/2026 21:59", items: ["Novo ícone do aplicativo (código de barras, carrinho, calendário e casa)"] },
   { v: "1.2.0", d: "02/12/2026 21:30", items: [
     "Instalar no celular: botões \"Instalar no iPhone\" e \"Instalar no Android\" com o passo a passo",
     "Ícone próprio do app na tela inicial e abertura mesmo sem internet",
@@ -1151,13 +1162,7 @@ async function addQuick() {
 }
 $("btnAddQuick").onclick = addQuick;
 $("quickItem").addEventListener("keydown", (e) => { if (e.key === "Enter") addQuick(); });
-$("btnScanQuick").onclick = () => scanBarcode(async (code) => {
-  toast("Buscando produto…");
-  const p = await lookupBarcode(code);
-  const last = await lastPriceFor({ barcode: code, name: p?.name });
-  const st = S.stock.find((s) => s.barcode === code);
-  itemModal(null, { barcode: code, name: p?.name || st?.name || "", imageUrl: p?.image || st?.imageUrl || "", photo: st?.photo || "", price: last?.price || 0, store: last?.store || "", notes: p?.brand ? "Marca: " + p.brand : "" });
-});
+$("btnScanQuick").onclick = () => scanAndChoose("list");
 $("btnClearDone").onclick = async () => {
   const done = S.items.filter((i) => i.done);
   if (!(await confirmBox(`Remover ${done.length} item(ns) comprado(s) da lista? O histórico de preços continua guardado.`, "Remover"))) return;
@@ -1256,9 +1261,9 @@ function itemModal(it, prefill = {}) {
       const p = await lookupBarcode(code);
       if (p) {
         if (!m.querySelector("#itName").value.trim()) m.querySelector("#itName").value = p.name;
-        if (p.image && !state.photo) { state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.image; pv.classList.remove("hidden"); }
-        toast("Produto encontrado: " + p.name);
-      } else toast("Código lido, mas o produto não está na base. Preencha o nome.");
+        if ((p.photo || p.image) && !state.photo) { if (p.photo) state.photo = p.photo; else state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.photo || p.image; pv.classList.remove("hidden"); }
+        toast("Produto encontrado (" + p.source + "): " + p.name);
+      } else toast("Código lido, mas o produto não está nas bases. Digite o nome: ele fica guardado para a família.", 4500);
     });
     m.querySelector("#itSave").onclick = async (b) => {
       const d = {
@@ -1268,6 +1273,7 @@ function itemModal(it, prefill = {}) {
       };
       if (!d.name) { toast("Informe o nome do produto."); return; }
       b.target.disabled = true;
+      catalogSave(d);
       try {
         if (it) {
           await updateDoc(doc(db, "groups", S.currentList, "items", it.id), { ...d, updatedAt: serverTimestamp() });
@@ -1333,6 +1339,7 @@ function expiryInfo(s) {
 const isExpiring = (s) => { const e = expiryInfo(s); return e && e.days <= 15; };
 
 async function createStock(d, reason = "cadastro") {
+  catalogSave(d);
   const ref = await addDoc(collection(db, "groups", S.currentList, "stock"), { ...d, key: priceKey(d), updatedAt: serverTimestamp(), updatedByName: S.myName, createdAt: serverTimestamp() });
   await addDoc(collection(db, "groups", S.currentList, "moves"), { stockId: ref.id, name: d.name, delta: Number(d.qty) || 0, qtyAfter: Number(d.qty) || 0, unit: d.unit, reason, byName: S.myName, date: serverTimestamp() });
   logAction("estoque_cadastro", d.name);
@@ -1368,7 +1375,7 @@ function renderEstoque() {
   $("stockBadge").textContent = lowCount; $("stockBadge").classList.toggle("hidden", !lowCount);
   if (!g) return;
   const editable = canEdit(g);
-  $("btnStockAdd").disabled = !editable; $("btnStockScan").disabled = !editable;
+  ["btnStockAdd", "btnStockScan", "btnStockAdd2", "btnStockScan2"].forEach((id) => $(id).disabled = !editable);
   $("stTotal").textContent = S.stock.length; $("stLow").textContent = lowCount; $("stExp").textContent = S.stock.filter(isExpiring).length;
   const locs = [...new Set(S.stock.map((s) => s.location).filter(Boolean))].sort();
   const filters = [["all", "Todos"], ["low", "⚠️ Acabando"], ["exp", "⏰ Vencendo"], ...locs.map((l) => ["loc:" + l, l])];
@@ -1400,19 +1407,14 @@ function renderEstoque() {
 }
 $("stockSearch").oninput = () => renderEstoque();
 document.querySelectorAll("[data-sf]").forEach((b) => b.onclick = () => { S.stockFilter = b.dataset.sf; renderEstoque(); });
-$("btnStockAdd").onclick = () => stockModal(null);
-$("btnStockScan").onclick = () => scanBarcode(async (code) => {
-  const st = S.stock.find((s) => s.barcode === code);
-  if (st) { quickMoveModal(st); return; }
-  toast("Produto não está no estoque. Vamos cadastrar.");
-  const p = await lookupBarcode(code);
-  stockModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "" });
-});
-function quickMoveModal(st) {
+$("btnStockAdd").onclick = $("btnStockAdd2").onclick = () => stockModal(null);
+$("btnStockScan2").onclick = () => scanAndChoose("stock");
+$("btnStockScan").onclick = () => scanAndChoose("stock");
+function quickMoveModal(st, dir = 0) {
   openModal(`<div class="row">${st.photo || st.imageUrl ? `<img class="thumb" src="${esc(st.photo || st.imageUrl)}">` : `<div class="thumb">📦</div>`}
       <div class="grow"><h3 style="margin:0">${esc(st.name)}</h3><div class="muted small">Em estoque: <b id="qmNow">${numStr(st.qty || 0) || "0"}</b> ${esc(st.unit || "un")}</div></div></div>
     <label class="f">Quantidade</label><input type="text" inputmode="decimal" id="qmQty" value="1">
-    <div class="grid2" style="margin-top:14px"><button class="btn danger" id="qmOut">− Dar baixa</button><button class="btn" id="qmIn">+ Dar entrada</button></div>
+    <div class="grid2" style="margin-top:14px"><button class="btn ${dir < 0 ? "primary" : "danger"}" id="qmOut">− Dar baixa</button><button class="btn ${dir > 0 ? "primary" : ""}" id="qmIn">+ Dar entrada</button></div>
     <div class="actions"><button class="btn ghost" id="qmEdit">Abrir item</button><button class="btn ghost" id="qmClose">Fechar</button></div>`, (m, close) => {
     const go = async (sign) => {
       const n = toNum(m.querySelector("#qmQty").value); if (!n) { toast("Informe a quantidade."); return; }
@@ -1463,9 +1465,9 @@ function stockModal(st, prefill = {}) {
       const p = await lookupBarcode(code);
       if (p) {
         if (!m.querySelector("#sName").value.trim()) m.querySelector("#sName").value = p.name;
-        if (p.image && !state.photo) { state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.image; pv.classList.remove("hidden"); }
-        toast("Produto encontrado: " + p.name);
-      } else toast("Código lido, mas o produto não está na base. Preencha o nome.");
+        if ((p.photo || p.image) && !state.photo) { if (p.photo) state.photo = p.photo; else state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.photo || p.image; pv.classList.remove("hidden"); }
+        toast("Produto encontrado (" + p.source + "): " + p.name);
+      } else toast("Código lido, mas o produto não está nas bases. Digite o nome: ele fica guardado para a família.", 4500);
     });
     if (st) m.querySelector("#sToList").onclick = async () => {
       const already = S.items.find((i) => !i.done && keysOf(i).some((k) => keysOf(st).includes(k)));
@@ -1480,6 +1482,7 @@ function stockModal(st, prefill = {}) {
       };
       if (!d.name) { toast("Informe o nome do produto."); return; }
       b.target.disabled = true;
+      catalogSave(d);
       try {
         if (st) {
           const delta = Math.round((d.qty - (Number(st.qty) || 0)) * 1000) / 1000;
@@ -1514,34 +1517,131 @@ $("btnMoves").onclick = async () => {
     <div class="actions"><button class="btn primary" id="mvOk">Fechar</button></div>`, (m, close) => { m.querySelector("#mvOk").onclick = close; });
 };
 
-// Código de barras
-async function lookupBarcode(code) {
+// =====================================================================
+// CÓDIGO DE BARRAS: leitura e busca do produto
+// =====================================================================
+// Confere o dígito verificador (evita leituras erradas da câmera)
+function validGtin(code) {
+  if (!/^\d+$/.test(code) || ![8, 12, 13, 14].includes(code.length)) return code.length >= 6; // outros formatos: aceita
+  const d = code.split("").map(Number), check = d.pop();
+  const sum = d.reverse().reduce((s, n, i) => s + n * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+function gtinVariants(code) {
+  const v = new Set([code]);
+  if (code.length === 12) v.add("0" + code);
+  if (code.length === 13 && code.startsWith("0")) v.add(code.slice(1));
+  if (code.length === 14 && code.startsWith("0")) v.add(code.slice(1));
+  return [...v];
+}
+// Catálogo da família: tudo que alguém cadastrar com código fica conhecido para todos
+async function catalogGet(code) {
+  try { const s = await getDoc(doc(db, "catalog", code)); return s.exists() ? s.data() : null; } catch { return null; }
+}
+function catalogSave(d) {
+  const code = (d.barcode || "").trim();
+  if (!code || !d.name) return;
+  const data = { name: d.name, unit: d.unit || "un", updatedAt: serverTimestamp(), byName: S.myName };
+  if (d.imageUrl) data.imageUrl = d.imageUrl;
+  if (d.photo) data.photo = d.photo;
+  setDoc(doc(db, "catalog", code), data, { merge: true }).catch((e) => console.warn(e));
+}
+const OFF_BASES = [
+  ["world.openfoodfacts.org", "Open Food Facts"],
+  ["world.openbeautyfacts.org", "Open Beauty Facts"],
+  ["world.openproductsfacts.org", "Open Products Facts"],
+  ["world.openpetfoodfacts.org", "Open Pet Food Facts"],
+];
+async function offLookup(host, label, code) {
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_pt,brands,quantity,image_front_small_url`);
+    const r = await fetch(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_pt,generic_name_pt,generic_name,brands,quantity,image_front_small_url,image_small_url`);
     if (!r.ok) return null;
     const j = await r.json();
     if (j.status !== 1 || !j.product) return null;
     const p = j.product;
-    const name = [p.product_name_pt || p.product_name, p.quantity].filter(Boolean).join(" ");
-    return name ? { name, brand: p.brands || "", image: p.image_front_small_url || "" } : null;
+    const base = p.product_name_pt || p.product_name || p.generic_name_pt || p.generic_name || "";
+    if (!base) return null;
+    const brand = (p.brands || "").split(",")[0].trim();
+    const name = [base, brand && !normKey(base).includes(normKey(brand)) ? brand : "", p.quantity].filter(Boolean).join(" ");
+    return { name, brand, image: p.image_front_small_url || p.image_small_url || "", source: label };
   } catch { return null; }
 }
+async function lookupBarcode(code) {
+  const variants = gtinVariants(code);
+  for (const c of variants) {
+    const cat = await catalogGet(c);
+    if (cat?.name) return { name: cat.name, image: cat.imageUrl || "", photo: cat.photo || "", unit: cat.unit, source: "catálogo da família" };
+  }
+  const tries = [];
+  for (const c of variants) for (const [h, l] of OFF_BASES) tries.push(offLookup(h, l, c));
+  const res = await Promise.all(tries);
+  return res.find(Boolean) || null;
+}
+// Lê o código e já busca o produto. onResult(code, produto|null)
 function scanBarcode(onCode) {
   if (!window.Html5Qrcode) { toast("Leitor indisponível. Verifique a internet."); return; }
   let scanner, done = false;
   openModal(`<h3>Aponte para o código de barras</h3>
+    <p class="muted small" style="margin:0 0 8px">Deixe o código na horizontal, dentro do quadro, a uns 15 cm. Com boa luz fica mais rápido.</p>
     <div id="reader"></div>
-    <label class="f">Ou digite o código</label>
-    <div class="row"><input type="text" inputmode="numeric" id="manualCode"><button class="btn primary" id="manualOk">OK</button></div>
+    <label class="f">Ou digite os números do código</label>
+    <div class="row"><input type="text" inputmode="numeric" id="manualCode" placeholder="Ex.: 7896004007427"><button class="btn primary" id="manualOk">OK</button></div>
     <div class="actions"><button class="btn ghost" id="scClose">Cancelar</button></div>`, (m, close, bg) => {
-    const finish = (code) => { if (done) return; done = true; close(); onCode(code); };
+    const finish = (code) => { if (done) return; done = true; if (navigator.vibrate) navigator.vibrate(80); close(); onCode(code); };
     m.querySelector("#scClose").onclick = close;
     m.querySelector("#manualOk").onclick = () => { const c = m.querySelector("#manualCode").value.replace(/\D/g, ""); if (c) finish(c); };
+    m.querySelector("#manualCode").addEventListener("keydown", (e) => { if (e.key === "Enter") m.querySelector("#manualOk").click(); });
     bg.addEventListener("closing", () => { if (scanner) { try { scanner.stop().catch(() => {}); } catch {} } });
     const F = window.Html5QrcodeSupportedFormats;
-    scanner = new Html5Qrcode("reader", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF], verbose: false });
-    scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 260, height: 120 } }, (text) => finish(text.trim()), () => {})
-      .catch(() => { m.querySelector("#reader").innerHTML = `<div class="banner">Não consegui abrir a câmera. Permita o acesso à câmera ou digite o código abaixo.</div>`; scanner = null; });
+    scanner = new Html5Qrcode("reader", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    // Exige duas leituras iguais seguidas para evitar número errado
+    let last = "", hits = 0;
+    scanner.start({ facingMode: "environment" }, {
+      fps: 15, aspectRatio: 1.3333,
+      qrbox: (w, h) => ({ width: Math.floor(w * 0.88), height: Math.floor(Math.min(h * 0.45, w * 0.42)) }),
+      videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] },
+    }, (text) => {
+      const c = text.trim();
+      if (!validGtin(c)) return;
+      if (c === last) hits++; else { last = c; hits = 1; }
+      if (hits >= 2 || c.length !== 13) finish(c);
+    }, () => {})
+      .catch(() => { m.querySelector("#reader").innerHTML = `<div class="banner">Não consegui abrir a câmera. Permita o acesso à câmera nas configurações do navegador ou digite o código abaixo.</div>`; scanner = null; });
+  });
+}
+// Depois de ler: mostra o produto e pergunta o destino
+async function scanAndChoose(defaultDest) {
+  const g = groupById(S.currentList);
+  if (!g) return toast("Crie uma lista na aba Família.");
+  if (!canEdit(g)) return toast("Você é leitor nesta lista.");
+  scanBarcode(async (code) => {
+    const inStock = S.stock.find((s) => gtinVariants(code).includes(s.barcode));
+    const closeWait = openModal(`<div class="empty"><div class="big">🔎</div>Procurando o código <b>${esc(code)}</b>…</div>`);
+    const p = inStock ? { name: inStock.name, image: inStock.imageUrl || "", photo: inStock.photo || "", source: "seu estoque" } : await lookupBarcode(code);
+    closeWait();
+    const img = p?.photo || p?.image;
+    openModal(`
+      <div class="row">${img ? `<img class="thumb" src="${esc(img)}" style="width:64px;height:64px">` : `<div class="thumb" style="width:64px;height:64px">${p ? "📦" : "❓"}</div>`}
+        <div class="grow"><h3 style="margin:0">${p ? esc(p.name) : "Produto não encontrado"}</h3>
+        <div class="muted small">Código ${esc(code)}${p ? " · encontrado em: " + esc(p.source) : ""}</div></div></div>
+      ${p ? "" : `<p class="dica" style="margin-top:12px">Esse código ainda não está nas bases públicas. Digite o nome uma vez: o app guarda no <b>catálogo da família</b> e, da próxima vez, qualquer um de vocês que ler esse código já vê o produto.</p>`}
+      ${inStock ? `<p class="dica" style="margin-top:12px">Já está no estoque: <b>${numStr(inStock.qty) || "0"} ${esc(inStock.unit || "un")}</b>.</p>` : ""}
+      <div style="display:grid;gap:10px;margin-top:16px">
+        ${inStock ? `<button class="btn primary block" data-d="in">📦 Dar entrada no estoque (+)</button><button class="btn danger block" data-d="out">📤 Dar baixa no estoque (−)</button>`
+                  : `<button class="btn ${defaultDest === "stock" ? "primary" : ""} block" data-d="stock">📦 Lançar no estoque (já tenho em casa)</button>`}
+        <button class="btn ${defaultDest === "list" && !inStock ? "primary" : ""} block" data-d="list">🛒 Pôr na lista de compras</button>
+      </div>
+      <div class="actions"><button class="btn ghost" data-d="again">Ler outro código</button><button class="btn ghost" data-d="x">Cancelar</button></div>`, (m, close) => {
+      m.querySelectorAll("[data-d]").forEach((b) => b.onclick = async () => {
+        const d = b.dataset.d; close();
+        if (d === "x") return;
+        if (d === "again") return scanAndChoose(defaultDest);
+        if (d === "in" || d === "out") return quickMoveModal(inStock, d === "in" ? 1 : -1);
+        if (d === "stock") return stockModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "", photo: p?.photo || "", unit: p?.unit || "un" });
+        const last = await lastPriceFor({ barcode: code, name: p?.name });
+        itemModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "", photo: p?.photo || "", price: last?.price || 0, store: last?.store || "", notes: p?.brand ? "Marca: " + p.brand : "" });
+      });
+    });
   });
 }
 
