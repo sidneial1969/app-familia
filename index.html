@@ -478,10 +478,14 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.10.2";
-const APP_BUILD = "03/12/2026 08:50";
+const APP_VERSION = "1.11.0";
+const APP_BUILD = "03/12/2026 09:00";
 const CHANGELOG = [
-  { v: "1.10.2", d: APP_BUILD, items: [
+  { v: "1.11.0", d: APP_BUILD, items: [
+    "Botão 🗑️ Excluir direto em cada agenda e lista (aba Família)",
+    "Quem entrou na agenda/lista da família e tem uma agenda ou lista vazia só sua recebe um aviso com botão para excluir de uma vez",
+  ] },
+  { v: "1.10.2", d: "03/12/2026 08:50", items: [
     "Correção: abrir de novo um link de convite já usado mostrava \"link não vale mais\"; agora avisa que a pessoa já participa do grupo",
   ] },
   { v: "1.10.1", d: "03/12/2026 08:35", items: [
@@ -602,7 +606,7 @@ const UNITS = ["un", "kg", "g", "L", "ml", "pct", "cx", "dz", "rolo"];
 const ACTION_LABEL = {
   acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
   item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
-  estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
+  estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", grupo_excluido: "excluiu", convite_enviado: "convidou", convite_aceito: "aceitou convite",
   ia_foto: "identificou produto pela foto", sync_ativada: "ativou a sincronização da agenda", agenda_exportada: "exportou a agenda", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
 };
 
@@ -941,6 +945,7 @@ function onGroupsChanged() {
   if (!ls.find((l) => l.id === S.currentList)) S.currentList = ls[0]?.id || null;
   subscribeList();
   renderAll();
+  checkCleanup();
 }
 // Se a leitura for negada logo após criar um grupo, tenta de novo
 const retries = {};
@@ -2331,18 +2336,19 @@ function groupCard(g) {
       ${pend.map((em) => pendingRow(g, em, owner)).join("")}
     </div>
     <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
-      ${owner ? `<button class="btn small primary" data-invite="${g.id}">+ Convidar</button><button class="btn small" data-edit="${g.id}">Editar</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
+      ${owner ? `<button class="btn small primary" data-invite="${g.id}">+ Convidar</button><button class="btn small" data-edit="${g.id}">Editar</button><button class="btn small danger" data-del="${g.id}">🗑️ Excluir</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
       ${g.type === "calendar" ? `<button class="btn small ${g.feedToken ? "" : "ghost"}" data-sync="${g.id}">${g.feedToken ? "🔄 Sincronizado" : "🔄 Sincronizar"}</button>` : ""}
     </div></div>`;
 }
 function renderInviteBanner() {
   const inv = S.invites || [];
   const el = $("inviteBanner"); if (!el) return;
-  if (!inv.length) { el.innerHTML = ""; return; }
+  if (!inv.length) { el.innerHTML = cleanupBannerHtml(); bindCleanupBanner(); return; }
   const who = [...new Set(inv.map((g) => g.memberNames?.[g.ownerId] || "Alguém"))].join(" e ");
   const names = inv.map((g) => `<b>${esc(g.name)}</b> <span class="muted small">(${g.type === "calendar" ? "agenda" : "compras e estoque"})</span>`).join(", ");
   el.innerHTML = `<div class="inv-banner"><div style="font-size:15px">💌 <b>${esc(who)}</b> convidou você para: ${names}</div>
-    <div class="row" style="margin-top:10px"><button class="btn primary small" id="invAccAll">Aceitar ${inv.length > 1 ? "todos" : ""}</button><button class="btn ghost small" id="invSee">Ver convites</button></div></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn primary small" id="invAccAll">Aceitar ${inv.length > 1 ? "todos" : ""}</button><button class="btn ghost small" id="invSee">Ver convites</button></div></div>` + cleanupBannerHtml();
+  bindCleanupBanner();
   $("invAccAll").onclick = async () => { for (const g of [...inv]) await acceptInvite(g.id); };
   $("invSee").onclick = () => setTab("familia");
 }
@@ -2363,6 +2369,7 @@ function renderFamilia() {
   root.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => acceptInvite(b.dataset.acc));
   root.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => declineInvite(b.dataset.dec));
   root.querySelectorAll("[data-invite]").forEach((b) => b.onclick = () => inviteModal(groupById(b.dataset.invite)));
+  root.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => deleteGroup(groupById(b.dataset.del)));
   root.querySelectorAll("[data-joinlink]").forEach((b) => b.onclick = () => shareJoin(groupById(b.dataset.joinlink)));
   root.querySelectorAll("[data-sync]").forEach((b) => b.onclick = () => syncModal(groupById(b.dataset.sync)));
   root.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => groupModal(groupById(b.dataset.edit)));
@@ -2500,6 +2507,62 @@ function inviteModal(g) {
     };
   });
 }
+async function wipeGroup(g) {
+  const subs = g.type === "calendar" ? ["events"] : ["items", "prices", "stock", "moves"];
+  for (const sub of subs) {
+    const snap = await getDocs(collection(db, "groups", g.id, sub));
+    for (let i = 0; i < snap.docs.length; i += 400) { const b = writeBatch(db); snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+  }
+  await deleteDoc(doc(db, "groups", g.id));
+  logAction("grupo_excluido", (g.type === "calendar" ? "calendário " : "lista ") + g.name);
+}
+async function deleteGroup(g) {
+  const others = (g.memberIds || []).length - 1;
+  const what = g.type === "calendar" ? "esta agenda" : "esta lista (com o estoque)";
+  const warn = others > 0 ? ` Ela será apagada também para as outras ${others} pessoa(s).` : "";
+  if (!(await confirmBox(`Excluir ${what}: "${g.name}"? Tudo o que está nela será apagado.${warn}`, "Excluir"))) return false;
+  try { await wipeGroup(g); toast(`"${g.name}" excluída.`); return true; } catch (e) { toast(errMsg(e)); return false; }
+}
+// ---------- Sugestão de limpeza: agendas/listas vazias só suas, quando você já participa de outra ----------
+const CL = { key: "", list: [] };
+async function checkCleanup() {
+  const uid = S.user?.uid; if (!uid) return;
+  const dismissed = JSON.parse(localStorage.getItem("af_keep_" + uid) || "[]");
+  const mineAlone = S.groups.filter((g) => g.ownerId === uid && (g.memberIds || []).length === 1 && !(g.inviteEmails || []).length && !dismissed.includes(g.id));
+  const cand = mineAlone.filter((g) => S.groups.some((o) => o.type === g.type && o.ownerId !== uid));
+  const key = cand.map((g) => g.id).join(",");
+  if (key === CL.key) return;
+  CL.key = key; CL.list = [];
+  for (const g of cand) {
+    try {
+      const subs = g.type === "calendar" ? ["events"] : ["items", "stock"];
+      let n = 0;
+      for (const sub of subs) n += (await getCountFromServer(collection(db, "groups", g.id, sub))).data().count;
+      if (n === 0) CL.list.push(g);
+    } catch (e) { console.warn(e); }
+  }
+  renderInviteBanner();
+}
+function cleanupBannerHtml() {
+  if (!CL.list.length) return "";
+  const names = CL.list.map((g) => `<b>${esc(g.name)}</b> <span class="muted small">(${g.type === "calendar" ? "agenda" : "lista"})</span>`).join(", ");
+  return `<div class="inv-banner" style="border-color:var(--line,#888)"><div style="font-size:15px">🧹 Você já participa da agenda/lista da família. Estas estão <b>vazias</b> e só você usa: ${names}</div>
+    <div class="row" style="margin-top:10px"><button class="btn danger small" id="clDel">🗑️ Excluir ${CL.list.length > 1 ? "as vazias" : "essa"}</button><button class="btn ghost small" id="clKeep">Manter</button></div></div>`;
+}
+function bindCleanupBanner() {
+  const del = $("clDel"), keep = $("clKeep");
+  if (del) del.onclick = async () => {
+    const names = CL.list.map((g) => `"${g.name}"`).join(", ");
+    if (!(await confirmBox(`Excluir ${names}? Estão vazias, nada será perdido.`, "Excluir"))) return;
+    try { for (const g of [...CL.list]) await wipeGroup(g); toast("Pronto, excluído."); CL.list = []; renderInviteBanner(); } catch (e) { toast(errMsg(e)); }
+  };
+  if (keep) keep.onclick = () => {
+    const k = "af_keep_" + S.user.uid;
+    const cur = JSON.parse(localStorage.getItem(k) || "[]");
+    localStorage.setItem(k, JSON.stringify([...cur, ...CL.list.map((g) => g.id)]));
+    CL.list = []; renderInviteBanner();
+  };
+}
 function groupModal(g, type) {
   const isNew = !g;
   type = g?.type || type;
@@ -2525,17 +2588,7 @@ function groupModal(g, type) {
       if (!(await confirmBox("Trocar o link de convite? O link antigo deixa de funcionar (quem já entrou continua).", "Trocar", false))) return;
       try { await updateDoc(doc(db, "groups", g.id), { joinCode: randomToken() }); toast("Link trocado. Use \"Convidar\" para enviar o novo."); } catch (e) { toast(errMsg(e)); }
     };
-    if (!isNew) m.querySelector("#gDel").onclick = async () => {
-      if (!(await confirmBox(`Excluir "${g.name}" para todos os membros? Todo o conteúdo será apagado.`, "Excluir"))) return;
-      try {
-        const subs = type === "calendar" ? ["events"] : ["items", "prices", "stock", "moves"];
-        for (const s of subs) {
-          const snap = await getDocs(collection(db, "groups", g.id, s));
-          for (let i = 0; i < snap.docs.length; i += 400) { const b = writeBatch(db); snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
-        }
-        await deleteDoc(doc(db, "groups", g.id)); close();
-      } catch (e) { toast(errMsg(e)); }
-    };
+    if (!isNew) m.querySelector("#gDel").onclick = async () => { if (await deleteGroup(g)) close(); };
   });
 }
 $("btnNewCal").onclick = () => groupModal(null, "calendar");
