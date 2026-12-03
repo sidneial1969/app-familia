@@ -186,6 +186,8 @@
   .stepper button:disabled { opacity: .35; }
   .stepper .q { min-width: 38px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14.5px; }
   .stepper .q small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-top: -3px; }
+  .sortbox { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--muted); }
+  .sortbox select { width: auto; max-width: 190px; padding: 6px 28px 6px 10px; font-size: 13px; font-weight: 600; border-radius: 10px; background-color: var(--card); color: var(--ink2); }
   .stock-actions { display: grid; grid-template-columns: 1.15fr 1.15fr .8fr; gap: 8px; margin-top: 10px; }
   .stock-actions .btn { padding: 10px 6px; font-size: 14px; min-width: 0; }
   .qtybox { flex: none; min-width: 52px; text-align: center; background: var(--bg2); border-radius: 12px; padding: 5px 8px; font-weight: 800; font-variant-numeric: tabular-nums; font-size: 16px; line-height: 1.1; }
@@ -341,7 +343,8 @@
           <button class="icon-btn" id="btnScanQuick" title="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
           <button class="go" id="btnAddQuick" title="Adicionar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
-        <div class="section-title">A comprar <span class="count" id="cntPending">0</span></div>
+        <div class="section-title">A comprar <span class="count" id="cntPending">0</span><span class="grow"></span>
+          <label class="sortbox">↕︎ <select id="shopSort" aria-label="Ordenar lista de compras"></select></label></div>
         <div class="card flush" id="itemsPending"></div>
         <div class="section-title"><span>Comprados</span> <span class="count" id="cntDone">0</span><span class="grow"></span>
           <button class="btn small" id="btnToStock">📦 Guardar no estoque</button>
@@ -372,7 +375,8 @@
           <button class="btn primary" id="btnStockAdd2">＋ Novo</button>
         </div>
         <div class="chips" id="stockFilters" style="margin-top:12px"></div>
-        <div class="section-title" style="margin-top:4px">Itens <span class="count" id="stockCount">0</span></div>
+        <div class="section-title" style="margin-top:4px">Itens <span class="count" id="stockCount">0</span><span class="grow"></span>
+          <label class="sortbox">↕︎ <select id="stockSort" aria-label="Ordenar estoque"></select></label></div>
         <div class="dica hidden" id="stockEditHint" style="margin-bottom:10px">✏️ <b>Editando:</b> use <b>−</b> para dar baixa e <b>+</b> para dar entrada. Toque em <b>✓ Concluir</b> lá em cima quando terminar.</div>
         <div class="card flush" id="stockList"></div>
         <button class="btn block" id="btnMoves" style="margin-top:6px">🕘 Histórico de movimentações</button>
@@ -455,10 +459,15 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.4.4";
-const APP_BUILD = "02/12/2026 23:44";
+const APP_VERSION = "1.5.0";
+const APP_BUILD = "02/12/2026 23:47";
 const CHANGELOG = [
-  { v: "1.4.4", d: APP_BUILD, items: ["Proteção App Check (reCAPTCHA) na identificação por foto: só o App Família pode usar a IA"] },
+  { v: "1.5.0", d: APP_BUILD, items: [
+    "Ordenar a lista de compras: nome A→Z / Z→A, adicionados por último ou primeiro, mais caros ou mais baratos, por loja, por quem adicionou",
+    "Ordenar o estoque: acabando primeiro, nome A→Z / Z→A, menor ou maior quantidade, validade mais próxima, por local, mexidos por último",
+    "A ordem escolhida fica guardada no aparelho",
+  ] },
+  { v: "1.4.4", d: "02/12/2026 23:44", items: ["Proteção App Check (reCAPTCHA) na identificação por foto: só o App Família pode usar a IA"] },
   { v: "1.4.3", d: "02/12/2026 23:41", items: [
     "Estoque: botão \"✏️ Editar itens\" no topo; só nele aparecem o − e o +",
     "Botões do estoque reorganizados: Ler código, Editar itens e Novo, sem aperto",
@@ -1145,6 +1154,39 @@ function itemRow(it, editable) {
     ${it.price ? `<div class="price">${money(total)}</div>` : ""}
   </div>`;
 }
+// ---------- Ordenação das listas ----------
+const coll = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+const byName = (a, b) => coll.compare(a.name || "", b.name || "");
+const ts = (t) => t?.seconds || 0;
+const SHOP_SORTS = {
+  az: ["Nome (A → Z)", byName],
+  za: ["Nome (Z → A)", (a, b) => byName(b, a)],
+  recent: ["Adicionados por último", (a, b) => ts(b.createdAt) - ts(a.createdAt) || byName(a, b)],
+  old: ["Adicionados primeiro", (a, b) => ts(a.createdAt) - ts(b.createdAt) || byName(a, b)],
+  pricehi: ["Mais caros primeiro", (a, b) => (b.price || 0) * (b.qty || 1) - (a.price || 0) * (a.qty || 1) || byName(a, b)],
+  pricelo: ["Mais baratos primeiro", (a, b) => (a.price || 0) * (a.qty || 1) - (b.price || 0) * (b.qty || 1) || byName(a, b)],
+  store: ["Por loja", (a, b) => coll.compare(a.store || "~", b.store || "~") || byName(a, b)],
+  who: ["Por quem adicionou", (a, b) => coll.compare(a.createdByName || "", b.createdByName || "") || byName(a, b)],
+};
+const expVal = (s) => s.expiry ? parseYmd(s.expiry).getTime() : Infinity;
+const STOCK_SORTS = {
+  status: ["Acabando primeiro", (a, b) => (isLow(b) - isLow(a)) || byName(a, b)],
+  az: ["Nome (A → Z)", byName],
+  za: ["Nome (Z → A)", (a, b) => byName(b, a)],
+  qtylo: ["Menor quantidade", (a, b) => (Number(a.qty) || 0) - (Number(b.qty) || 0) || byName(a, b)],
+  qtyhi: ["Maior quantidade", (a, b) => (Number(b.qty) || 0) - (Number(a.qty) || 0) || byName(a, b)],
+  exp: ["Validade mais próxima", (a, b) => expVal(a) - expVal(b) || byName(a, b)],
+  loc: ["Por local", (a, b) => coll.compare(a.location || "~", b.location || "~") || byName(a, b)],
+  updated: ["Mexidos por último", (a, b) => ts(b.updatedAt) - ts(a.updatedAt) || byName(a, b)],
+};
+S.shopSort = SHOP_SORTS[localStorage.getItem("af_shopSort")] ? localStorage.getItem("af_shopSort") : "az";
+S.stockSort = STOCK_SORTS[localStorage.getItem("af_stockSort")] ? localStorage.getItem("af_stockSort") : "status";
+$("shopSort").innerHTML = Object.entries(SHOP_SORTS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join("");
+$("stockSort").innerHTML = Object.entries(STOCK_SORTS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join("");
+$("shopSort").value = S.shopSort; $("stockSort").value = S.stockSort;
+$("shopSort").onchange = (e) => { S.shopSort = e.target.value; localStorage.setItem("af_shopSort", S.shopSort); renderCompras(); };
+$("stockSort").onchange = (e) => { S.stockSort = e.target.value; localStorage.setItem("af_stockSort", S.stockSort); renderEstoque(); };
+
 function renderCompras() {
   $("listChips").innerHTML = listChipsHtml(); bindListChips($("listChips"));
   const g = groupById(S.currentList);
@@ -1153,7 +1195,7 @@ function renderCompras() {
   const editable = canEdit(g);
   $("quickItem").disabled = !editable; $("btnAddQuick").disabled = !editable; $("btnScanQuick").disabled = !editable;
   $("quickItem").placeholder = editable ? "Adicionar item à lista…" : "Você é leitor nesta lista";
-  const pending = S.items.filter((i) => !i.done).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const pending = S.items.filter((i) => !i.done).sort(SHOP_SORTS[S.shopSort][1]);
   const done = S.items.filter((i) => i.done).sort((a, b) => (b.doneAt?.seconds || 0) - (a.doneAt?.seconds || 0));
   $("itemsPending").innerHTML = pending.length ? pending.map((i) => itemRow(i, editable)).join("") : `<div class="empty"><div class="big">✨</div>Nada pendente. Adicione itens acima.</div>`;
   $("itemsDone").innerHTML = done.length ? done.map((i) => itemRow(i, editable)).join("") : `<div class="empty small">Nenhum item comprado ainda.</div>`;
@@ -1434,7 +1476,7 @@ function renderEstoque() {
   if (S.stockFilter === "low") arr = arr.filter(isLow);
   else if (S.stockFilter === "exp") arr = arr.filter(isExpiring);
   else if (S.stockFilter.startsWith("loc:")) arr = arr.filter((s) => s.location === S.stockFilter.slice(4));
-  arr.sort((a, b) => (isLow(b) - isLow(a)) || (a.name || "").localeCompare(b.name || ""));
+  arr.sort(STOCK_SORTS[S.stockSort][1]);
   $("stockCount").textContent = arr.length;
   $("btnStockEdit").disabled = !editable || !S.stock.length;
   $("btnStockEdit").textContent = S.stockEdit ? "✓ Concluir" : "✏️ Editar itens";
