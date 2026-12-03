@@ -478,10 +478,13 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.10.0";
-const APP_BUILD = "03/12/2026 08:25";
+const APP_VERSION = "1.10.1";
+const APP_BUILD = "03/12/2026 08:35";
 const CHANGELOG = [
-  { v: "1.10.0", d: APP_BUILD, items: [
+  { v: "1.10.1", d: APP_BUILD, items: [
+    "Mandar link e Enviar convite abrem direto o WhatsApp com a mensagem pronta (no celular e no computador), com opção de WhatsApp Web, outros apps ou copiar",
+  ] },
+  { v: "1.10.0", d: "03/12/2026 08:25", items: [
     "Aba Família mostra claramente quem participa (✅) e quem tem convite pendente (⏳), com a data do convite",
     "Para o administrador: mostra se a pessoa convidada já usa o app e o último acesso",
     "Botão \"Mandar link\" direto no convite pendente",
@@ -2420,14 +2423,43 @@ async function processJoinLink() {
     toast(e?.code === "permission-denied" ? "Este link de convite não vale mais. Peça um novo link." : errMsg(e), 5000);
   }
 }
+// ---------- Enviar mensagem: WhatsApp primeiro ----------
+const isMobile = () => /iPhone|iPad|Android/i.test(navigator.userAgent);
+function sendMessageModal(title, msg) {
+  const enc = encodeURIComponent(msg);
+  openModal(`<h3>${esc(title)}</h3>
+    <div class="muted small" style="white-space:pre-wrap;background:var(--bg2);border-radius:12px;padding:10px;margin:6px 0 14px;max-height:140px;overflow:auto">${esc(msg)}</div>
+    <button class="btn primary block" id="shWa" style="background:#25D366;border-color:#25D366;color:#fff;font-size:16px">💬 Enviar pelo WhatsApp</button>
+    <div class="muted small" style="margin:6px 2px 12px">Abre o WhatsApp com a mensagem pronta. É só escolher a pessoa e enviar.</div>
+    ${isMobile() ? "" : `<button class="btn block" id="shWaWeb">🌐 WhatsApp Web (no navegador)</button>`}
+    <div class="row" style="gap:8px;margin-top:8px">
+      ${navigator.share ? `<button class="btn small grow" id="shOther">📤 Outros apps</button>` : ""}
+      <button class="btn small grow" id="shCopy">📋 Copiar</button></div>
+    <div class="actions"><button class="btn ghost" id="shC">Fechar</button></div>`, (m, close) => {
+    m.querySelector("#shC").onclick = close;
+    m.querySelector("#shWa").onclick = () => {
+      close();
+      if (isMobile()) location.href = "https://wa.me/?text=" + enc;
+      else {
+        // Computador: abre o app do WhatsApp; se não estiver instalado, cai no WhatsApp Web
+        let left = false;
+        const onBlur = () => { left = true; };
+        window.addEventListener("blur", onBlur, { once: true });
+        location.href = "whatsapp://send?text=" + enc;
+        setTimeout(() => { window.removeEventListener("blur", onBlur); if (!left && document.hasFocus()) window.open("https://web.whatsapp.com/send?text=" + enc, "_blank"); }, 1500);
+      }
+    };
+    m.querySelector("#shWaWeb")?.addEventListener("click", () => { close(); window.open("https://web.whatsapp.com/send?text=" + enc, "_blank"); });
+    m.querySelector("#shOther")?.addEventListener("click", () => { close(); navigator.share({ text: msg }).catch(() => {}); });
+    m.querySelector("#shCopy").onclick = async () => { try { await navigator.clipboard.writeText(msg); toast("Mensagem copiada."); } catch { toast("Não deu para copiar."); } };
+  });
+}
 async function shareJoin(g) {
   try {
     await ensureJoinCode(g);
     const link = joinLink(g);
     const msg = `Oi! Te convidei para "${g.name}" no App Família. Toque no link, entre com sua conta (Google ou e-mail) e pronto:\n${link}`;
-    if (navigator.share) await navigator.share({ text: msg }).catch(() => {});
-    else window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
-    try { await navigator.clipboard.writeText(msg); toast("Link de convite copiado. É só colar no WhatsApp.", 4000); } catch {}
+    sendMessageModal(`Convite para "${g.name}"`, msg);
     logAction("convite_enviado", `link → ${g.name}`);
   } catch (e) { toast(errMsg(e)); }
 }
@@ -2451,8 +2483,7 @@ function inviteModal(g) {
         logAction("convite_enviado", `${em} → ${g.name}`);
         close();
         const msg = `Oi! Te convidei para "${g.name}" no App Família. Toque no link e entre com o e-mail ${em} (ou sua conta Google):\n${joinLink(g)}`;
-        if (navigator.share) navigator.share({ text: msg }).catch(() => {});
-        else { navigator.clipboard?.writeText(msg); toast("Convite criado. Mensagem com o link copiada para enviar no WhatsApp.", 4500); }
+        sendMessageModal(`Convite para "${g.name}"`, msg);
       } catch (e) { toast(errMsg(e)); }
     };
   });
@@ -2685,8 +2716,7 @@ $("appLink").textContent = APP_URL;
 $("btnCopyLink").onclick = copyLink;
 $("btnShareLink").onclick = () => {
   const text = `Entre no App Família: agenda, lista de compras e estoque da casa. Abra o link, entre com sua conta Google ou crie uma conta com seu e-mail: ${APP_URL}`;
-  if (navigator.share) navigator.share({ title: "App Família", text }).catch(() => {});
-  else window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+  sendMessageModal("Enviar o link do app", text);
 };
 renderInstall();
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
