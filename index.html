@@ -377,6 +377,7 @@
           <button class="icon-btn" id="btnScanQuick" title="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
           <button class="go" id="btnAddQuick" title="Adicionar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
+        <button class="btn block" id="btnReceipt" style="margin:10px 0 2px">🧾 Ler cupom fiscal da compra</button>
         <div class="section-title">A comprar <span class="count" id="cntPending">0</span><span class="grow"></span>
           <label class="sortbox">↕︎ <select id="shopSort" aria-label="Ordenar lista de compras"></select></label></div>
         <div class="card flush" id="itemsPending"></div>
@@ -496,10 +497,16 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.13.0";
-const APP_BUILD = "03/12/2026 12:40";
+const APP_VERSION = "1.14.0";
+const APP_BUILD = "03/12/2026 14:00";
 const CHANGELOG = [
-  { v: "1.13.0", d: APP_BUILD, items: [
+  { v: "1.14.0", d: APP_BUILD, items: [
+    "🧾 Ler cupom fiscal: pelo QR Code (nota oficial na Sefaz) ou pela foto do cupom (inteligência artificial)",
+    "Tela de conferência: marca os itens como comprados na lista com o preço pago, adiciona os que não estavam e dá entrada no estoque",
+    "Preços do cupom vão para o Comparar preços; o app aprende os nomes do cupom (ex.: BANANA PRATA KG → Banana) e o nome da loja",
+    "Aviso se o mesmo cupom já foi importado",
+  ] },
+  { v: "1.13.0", d: "03/12/2026 12:40", items: [
     "📖 Tutorial com prints das telas, módulo por módulo (Agenda, Compras, Estoque, Família, iPhone/Google e Administrador)",
     "Acesso pelo botão ? no topo e pelo cartão \"Como usar o App Família\" na aba Família",
   ] },
@@ -643,7 +650,7 @@ const UNITS = ["un", "kg", "g", "L", "ml", "pct", "cx", "dz", "rolo"];
 const ACTION_LABEL = {
   acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
   item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
-  estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", grupo_excluido: "excluiu", evento_cumprido: "marcou como cumprido", evento_adiado: "adiou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
+  estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", grupo_excluido: "excluiu", evento_cumprido: "marcou como cumprido", cupom_importado: "importou cupom fiscal", cupom_qr: "leu o QR do cupom", cupom_foto_ia: "leu o cupom pela foto", evento_adiado: "adiou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
   ia_foto: "identificou produto pela foto", sync_ativada: "ativou a sincronização da agenda", agenda_exportada: "exportou a agenda", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
 };
 
@@ -738,7 +745,7 @@ function confirmBox(text, okLabel = "Confirmar", danger = true) {
 }
 
 // Compacta foto para caber no Firestore gratuito (~60-150 KB)
-function compressImage(file, maxSide = 720, quality = 0.62) {
+function compressImage(file, maxSide = 720, quality = 0.62, maxLen = 200000) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
@@ -751,7 +758,7 @@ function compressImage(file, maxSide = 720, quality = 0.62) {
       c.getContext("2d").drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
       let q = quality, out = c.toDataURL("image/jpeg", q);
-      while (out.length > 200000 && q > 0.3) { q -= 0.08; out = c.toDataURL("image/jpeg", q); }
+      while (out.length > maxLen && q > 0.3) { q -= 0.08; out = c.toDataURL("image/jpeg", q); }
       resolve(out);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Não consegui ler a imagem.")); };
@@ -1821,6 +1828,7 @@ async function addQuick() {
 $("btnAddQuick").onclick = addQuick;
 $("quickItem").addEventListener("keydown", (e) => { if (e.key === "Enter") addQuick(); });
 $("btnScanQuick").onclick = () => scanAndChoose("list");
+$("btnReceipt").onclick = () => receiptStart();
 $("btnClearDone").onclick = async () => {
   const done = S.items.filter((i) => i.done);
   if (!(await confirmBox(`Remover ${done.length} item(ns) comprado(s) da lista? O histórico de preços continua guardado.`, "Remover"))) return;
@@ -1984,6 +1992,263 @@ $("btnCompare").onclick = async () => {
     m.querySelector("#cmpQ").oninput = (e) => { m.querySelector("#cmpBody").innerHTML = render(e.target.value); };
   });
 };
+
+// =====================================================================
+// CUPOM FISCAL (NFC-e): lê o QR Code (Sefaz) ou a foto do cupom (IA)
+// =====================================================================
+const NFCE_API = "https://" + FEED_BASE.split("/")[0] + "/nfce?u=";
+const RC_UNIT = { KG: "kg", KGS: "kg", UN: "un", UND: "un", UNID: "un", PC: "un", PCS: "un", L: "L", LT: "L", LTS: "L", G: "g", GR: "g", ML: "ml", PCT: "pct", PT: "pct", CX: "cx", DZ: "dz", RL: "rolo", ROLO: "rolo" };
+const rcUnit = (u) => RC_UNIT[String(u || "").toUpperCase().replace(/[^A-Z]/g, "")] || "un";
+const RC_STOP = new Set(["de", "da", "do", "das", "dos", "em", "e", "com", "ao", "a", "o", "un", "und", "unid", "kg", "g", "gr", "ml", "l", "lt", "pct", "cx", "bco", "nac", "tp", "tipo", "c", "s", "p"]);
+const rcToks = (s) => normKey(s).replace(/[^a-z0-9 ]/g, " ").split(" ").filter((w) => w && !RC_STOP.has(w) && !/^\d+([.,]\d+)?(g|kg|ml|l|un|lt|gr)?$/.test(w));
+function rcScore(appName, recName) {
+  const a = rcToks(appName), r = rcToks(recName);
+  if (!a.length || !r.length) return 0;
+  let hit = 0;
+  for (const w of a) if (r.some((x) => x === w || (Math.min(x.length, w.length) >= 4 && (x.startsWith(w) || w.startsWith(x))))) hit++;
+  return hit / a.length;
+}
+function rcPretty(desc) {
+  const words = String(desc || "").trim().split(/\s+/);
+  while (words.length > 1 && /^(KG|UN|UND|UNID|BCO|PC)$/i.test(words[words.length - 1])) words.pop();
+  return words.map((w) => {
+    if (/^\d+([.,]\d+)?(G|KG|ML|L|LT|UN|GR)$/i.test(w)) return w.toLowerCase().replace(/lt$/, "L").replace(/(\d)l$/, "$1L");
+    if (/^\d/.test(w)) return w;
+    const l = w.toLowerCase();
+    return ["de", "da", "do", "das", "dos", "e", "com"].includes(l) ? l : l.charAt(0).toUpperCase() + l.slice(1);
+  }).join(" ");
+}
+function rcNormalize(r) {
+  const out = [];
+  for (const it of r.itens || []) {
+    const desc = String(it.descricao || "").trim(); if (!desc) continue;
+    const qtd = Number(it.qtd) || 1, unit = Number(it.valor_unit) || 0;
+    const total = Number(it.valor_total) || Math.round(qtd * unit * 100) / 100;
+    const code = String(it.codigo || "").replace(/\D/g, "");
+    const same = out.find((o) => o.desc === desc && o.code === code && o.price === unit);
+    if (same) { same.qty = Math.round((same.qty + qtd) * 1000) / 1000; same.total = Math.round((same.total + total) * 100) / 100; continue; }
+    out.push({ desc, code, qty: qtd, unit: rcUnit(it.unidade), price: unit, total });
+  }
+  return out;
+}
+async function aiJson(prompt, dataUrl) {
+  const part = { inlineData: { data: dataUrl.split(",")[1], mimeType: "image/jpeg" } };
+  let lastErr;
+  for (const name of AI_MODELS) {
+    try {
+      const model = await aiModel(name);
+      const r = await model.generateContent([prompt, part]);
+      return JSON.parse(r.response.text().replace(/^```json|```$/g, "").trim());
+    } catch (e) { lastErr = e; console.warn(name, e); }
+  }
+  throw lastErr;
+}
+async function receiptFromPhoto(file) {
+  const img = await compressImage(file, 2400, 0.85, 3000000);
+  const prompt = `Esta é a foto de um cupom fiscal de compra no Brasil (NFC-e / DANFE). Leia com cuidado TODOS os itens comprados.
+Responda SOMENTE com JSON neste formato:
+{"loja": "nome fantasia do mercado (o logotipo, ex.: Comper), ou a razão social se não houver logo", "cnpj": "CNPJ do emitente ou null", "data": "AAAA-MM-DD ou null", "chave": "chave de acesso de 44 dígitos, só números, ou null",
+ "itens": [{"descricao": "descrição como está no cupom", "codigo": "código do produto como está no cupom", "qtd": número, "unidade": "UN, KG, L etc.", "valor_unit": número, "valor_total": número}],
+ "desconto": número, "total": número}
+Use ponto como separador decimal nos números (ex.: 1.205). Linhas "Desconto:" não são itens. Não invente itens; se não der para ler um valor, estime pelo total da linha.`;
+  const j = await aiJson(prompt, img);
+  logAction("cupom_foto_ia", `${j?.loja || "?"} · ${(j?.itens || []).length} itens`);
+  return { fonte: "foto", loja: j.loja || "", cnpj: j.cnpj || "", data: j.data || "", chave: String(j.chave || "").replace(/\D/g, "").length === 44 ? String(j.chave).replace(/\D/g, "") : "", desconto: Number(j.desconto) || 0, total: Number(j.total) || 0, itens: j.itens || [] };
+}
+async function receiptFromLink(link) {
+  const r = await fetch(NFCE_API + encodeURIComponent(link));
+  let j = null; try { j = await r.json(); } catch {}
+  if (!r.ok || !j?.ok) throw new Error(j?.erro || "Não consegui ler a nota na Sefaz.");
+  logAction("cupom_qr", `${j.loja} · ${j.itens.length} itens`);
+  return j;
+}
+async function decodeQrFromFile(file) {
+  if (!window.Html5Qrcode) return null;
+  let div = $("scanFileTmp");
+  if (!div) { div = document.createElement("div"); div.id = "scanFileTmp"; div.style.display = "none"; document.body.appendChild(div); }
+  try {
+    const F = window.Html5QrcodeSupportedFormats;
+    const h = new Html5Qrcode("scanFileTmp", { formatsToSupport: [F.QR_CODE], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    const r = await h.scanFileV2(file, false);
+    return (r.decodedText || "").trim();
+  } catch { return null; }
+}
+function scanQr(onText) {
+  if (!window.Html5Qrcode) { toast("Leitor indisponível. Verifique a internet."); return; }
+  let scanner, done = false;
+  openModal(`<h3>Aponte para o QR Code do cupom</h3>
+    <p class="muted small" style="margin:0 0 8px">Deixe o QR Code inteiro na tela, a uns 15–20 cm.</p>
+    <div id="readerWrap" style="border-radius:14px;overflow:hidden;background:#000;min-height:220px"><div id="reader"></div></div>
+    <div class="actions"><button class="btn ghost" id="qrC">Cancelar</button></div>`, (m, close, bg) => {
+    const stop = () => { if (scanner) { try { scanner.stop().catch(() => {}); } catch {} scanner = null; } };
+    m.querySelector("#qrC").onclick = close;
+    bg.addEventListener("closing", stop);
+    const F = window.Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode("reader", { formatsToSupport: [F.QR_CODE], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    scanner.start({ facingMode: "environment" }, { fps: 12, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.8); return { width: s, height: s }; } },
+      (text) => { if (done || !/^https?:\/\//i.test(text)) return; done = true; if (navigator.vibrate) navigator.vibrate(80); stop(); close(); onText(text.trim()); }, () => {})
+      .catch(() => { m.querySelector("#readerWrap").innerHTML = `<div class="banner" style="margin:0">Não consegui abrir a câmera. Use "Foto do QR Code" ou "Foto do cupom inteiro".</div>`; scanner = null; });
+  });
+}
+function receiptStart() {
+  const g = groupById(S.currentList);
+  if (!g) return toast("Escolha uma lista primeiro.");
+  if (!canEdit(g)) return toast("Você só pode ver esta lista.");
+  openModal(`<h3>🧾 Ler cupom fiscal</h3>
+    <p class="muted small" style="margin:0 0 14px">O app lê os itens e os valores do cupom, marca na lista de compras, guarda os preços e, se você quiser, dá entrada no estoque. Você confere tudo antes de salvar.</p>
+    <button class="btn primary block" id="rcQr" style="font-size:16px">📷 Ler o QR Code do cupom</button>
+    <div class="muted small" style="margin:6px 2px 12px">Mais preciso: busca a nota oficial na Sefaz.</div>
+    <button class="btn block" id="rcQrPhoto">🖼️ Foto do QR Code</button>
+    <button class="btn block" id="rcAi" style="margin-top:8px">🤖 Foto do cupom inteiro (inteligência artificial)</button>
+    <div class="muted small" style="margin:6px 2px 0">Para cupom sem QR Code ou quando a Sefaz não responder. Tire a foto de cima, com o cupom esticado e bem iluminado.</div>
+    <label class="f">Ou cole o link do QR Code</label>
+    <div class="row" style="gap:8px"><input type="url" id="rcLink" placeholder="https://www.sefaz…" class="grow"><button class="btn" id="rcLinkOk">OK</button></div>
+    <div class="actions"><button class="btn ghost" id="rcC">Cancelar</button></div>`, (m, close) => {
+    m.querySelector("#rcC").onclick = close;
+    const fromLink = async (link) => {
+      const w = openModal(`<div class="empty"><div class="big">🧾</div>Buscando a nota na Sefaz…</div>`);
+      try { const r = await receiptFromLink(link); w(); receiptReview(r); }
+      catch (e) {
+        w();
+        if (await confirmBox(`${e.message}\n\nQuer tirar uma foto do cupom inteiro para a inteligência artificial ler?`, "Tirar foto", false)) fromAi();
+      }
+    };
+    const fromAi = async () => {
+      const file = await takePhoto(); if (!file) return;
+      const w = openModal(`<div class="empty"><div class="big">🤖</div>Lendo o cupom… pode levar uns 20 segundos.</div>`);
+      try { const r = await receiptFromPhoto(file); w(); if (!(r.itens || []).length) return toast("Não consegui ler os itens. Tente uma foto mais nítida.", 5000); receiptReview(r); }
+      catch (e) { w(); toast(aiErrMsg(e), 6000); }
+    };
+    m.querySelector("#rcQr").onclick = () => { close(); scanQr(fromLink); };
+    m.querySelector("#rcQrPhoto").onclick = async () => {
+      const file = await takePhoto(); if (!file) return;
+      close();
+      const w = openModal(`<div class="empty"><div class="big">🔎</div>Procurando o QR Code na foto…</div>`);
+      const t = await decodeQrFromFile(file); w();
+      if (t && /^https?:/i.test(t)) return fromLink(t);
+      if (await confirmBox("Não achei o QR Code na foto. Quer que a inteligência artificial leia o cupom inteiro por essa mesma foto?", "Ler o cupom", false)) {
+        const w2 = openModal(`<div class="empty"><div class="big">🤖</div>Lendo o cupom… pode levar uns 20 segundos.</div>`);
+        try { const r = await receiptFromPhoto(file); w2(); receiptReview(r); } catch (e) { w2(); toast(aiErrMsg(e), 6000); }
+      }
+    };
+    m.querySelector("#rcAi").onclick = () => { close(); fromAi(); };
+    m.querySelector("#rcLinkOk").onclick = () => { const v = m.querySelector("#rcLink").value.trim(); if (!/^https?:\/\//i.test(v)) return toast("Cole o link completo do QR Code (começa com http)."); close(); fromLink(v); };
+  });
+}
+async function receiptReview(r) {
+  const listId = S.currentList;
+  const rows = rcNormalize(r);
+  if (!rows.length) return toast("Nenhum item encontrado no cupom.");
+  const prices = await getPrices(listId).catch(() => []);
+  const alias = {}; let storeName = "", already = null;
+  for (const p of prices) {
+    if (p.rkey && p.name && !alias[p.rkey]) alias[p.rkey] = p.name;
+    if (r.cnpj && p.cnpj === r.cnpj && p.store && !storeName) storeName = p.store;
+    if (r.chave && p.receiptKey === r.chave) already = p;
+  }
+  if (!storeName) storeName = r.fonte === "foto" ? rcPretty(r.loja) : "";
+  const pendingItems = S.items.filter((i) => !i.done), usedItems = new Set(), usedStock = new Set();
+  const byCode = (arr, code) => code && code.length >= 8 && validGtin(code) ? arr.find((x) => x.barcode && gtinVariants(code).includes(x.barcode)) : null;
+  for (const row of rows) {
+    const ak = alias[normKey(row.desc)];
+    const pick = (arr, used) => {
+      let f = byCode(arr, row.code);
+      if (!f && ak) f = arr.find((x) => normKey(x.name) === normKey(ak));
+      if (!f) { let best = null, bs = 0; for (const x of arr) { if (used.has(x.id)) continue; const s = rcScore(x.name, row.desc); if (s > bs) { bs = s; best = x; } } if (bs >= 0.75) f = best; }
+      if (f && used.has(f.id)) f = null;
+      if (f) used.add(f.id);
+      return f;
+    };
+    row.item = pick(pendingItems, usedItems);
+    row.stock = pick(S.stock, usedStock);
+    row.name = row.item?.name || row.stock?.name || ak || "";
+    row.on = true; row.toList = true; row.toStock = !!row.stock;
+  }
+  // Nomes do catálogo da família para os códigos de barras ainda sem nome
+  await Promise.all(rows.filter((x) => !x.name && validGtin(x.code)).map(async (x) => { const c = await catalogGet(x.code).catch(() => null); if (c?.name) x.name = c.name; }));
+  rows.forEach((x) => { if (!x.name) x.name = rcPretty(x.desc); });
+
+  const dt = r.data ? parseYmd(r.data).toLocaleDateString("pt-BR") : "";
+  const inList = rows.filter((x) => x.item).length;
+  const sumAll = rows.reduce((a, x) => a + x.total, 0);
+  openModal(`<h3>🧾 Conferir o cupom</h3>
+    ${already ? `<div class="banner" style="margin:0 0 10px">⚠️ Este cupom já foi importado antes. Salvar de novo vai somar outra vez no estoque.</div>` : ""}
+    <div class="grid2">
+      <div><label class="f">Loja</label><input id="rvStore" value="${esc(storeName)}" placeholder="Ex.: Comper"></div>
+      <div><label class="f">Compra</label><div style="padding:10px 2px"><b>${esc(dt) || "—"}</b> · ${money(r.total || sumAll)}</div></div>
+    </div>
+    ${r.fonte === "sefaz" && r.loja ? `<div class="muted small" style="margin-top:2px">${esc(r.loja)}${r.cnpj ? " · CNPJ " + esc(r.cnpj) : ""}</div>` : ""}
+    <div class="muted small" style="margin:10px 0 6px">${rows.length} itens · ${inList} estavam na sua lista${r.desconto ? ` · desconto de ${money(r.desconto)} no total` : ""}${r.fonte === "foto" ? " · lido pela foto: confira os valores" : ""}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <button class="btn small" id="rvAllStock">📦 Todos no estoque</button><button class="btn small ghost" id="rvNoStock">Nenhum no estoque</button></div>
+    <div id="rvRows" style="display:grid;gap:8px"></div>
+    <div class="actions" style="position:sticky;bottom:-1px;background:var(--card);padding-top:10px"><button class="btn ghost" id="rvC">Cancelar</button><button class="btn primary" id="rvOk">Salvar</button></div>`, (m, close) => {
+    m.style.maxWidth = "640px";
+    const draw = () => {
+      m.querySelector("#rvRows").innerHTML = rows.map((x, i) => `<div class="card" style="margin:0;padding:10px 12px;${x.on ? "" : "opacity:.5"}">
+        <div class="row" style="gap:10px;align-items:flex-start">
+          <input type="checkbox" data-on="${i}" ${x.on ? "checked" : ""} style="width:22px;height:22px;margin-top:2px;flex:none">
+          <div class="grow" style="min-width:0">
+            <div class="row" style="gap:8px"><span class="grow small muted ellipsis">${esc(x.desc)}</span><b style="white-space:nowrap">${money(x.total)}</b></div>
+            <input data-name="${i}" value="${esc(x.name)}" style="margin:6px 0;padding:7px 10px;font-weight:650" ${x.on ? "" : "disabled"}>
+            <div class="row small" style="gap:6px;flex-wrap:wrap">
+              <span class="muted">${numStr(x.qty)} ${esc(x.unit)} × ${money(x.price)}</span>
+              ${x.item ? `<span class="pill ok">🛒 na lista</span>` : ""}${x.stock ? `<span class="pill brand">📦 estoque: ${numStr(x.stock.qty)} ${esc(x.stock.unit || "un")}</span>` : ""}
+            </div>
+            <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+              <button class="btn small ${x.toList ? "primary" : "ghost"}" data-tl="${i}" ${x.on ? "" : "disabled"}>${x.toList ? "✓" : "○"} Comprado na lista</button>
+              <button class="btn small ${x.toStock ? "primary" : "ghost"}" data-ts="${i}" ${x.on ? "" : "disabled"}>${x.toStock ? "✓" : "○"} ${x.stock ? "Somar no estoque" : "Pôr no estoque"}</button>
+            </div>
+          </div></div></div>`).join("");
+      m.querySelectorAll("[data-on]").forEach((c) => c.onchange = () => { rows[c.dataset.on].on = c.checked; draw(); });
+      m.querySelectorAll("[data-name]").forEach((c) => c.oninput = () => { rows[c.dataset.name].name = c.value; });
+      m.querySelectorAll("[data-tl]").forEach((b) => b.onclick = () => { const x = rows[b.dataset.tl]; x.toList = !x.toList; draw(); });
+      m.querySelectorAll("[data-ts]").forEach((b) => b.onclick = () => { const x = rows[b.dataset.ts]; x.toStock = !x.toStock; draw(); });
+      const n = rows.filter((x) => x.on).length;
+      m.querySelector("#rvOk").textContent = `Salvar ${n} ${n === 1 ? "item" : "itens"}`;
+    };
+    draw();
+    m.querySelector("#rvAllStock").onclick = () => { rows.forEach((x) => { if (x.on) x.toStock = true; }); draw(); };
+    m.querySelector("#rvNoStock").onclick = () => { rows.forEach((x) => { x.toStock = false; }); draw(); };
+    m.querySelector("#rvC").onclick = close;
+    m.querySelector("#rvOk").onclick = async () => {
+      const sel = rows.filter((x) => x.on && x.name.trim());
+      if (!sel.length) return toast("Nenhum item marcado.");
+      const store = m.querySelector("#rvStore").value.trim();
+      m.querySelector("#rvOk").disabled = true;
+      let done = 0, toStock = 0, marked = 0;
+      try {
+        for (const x of sel) {
+          m.querySelector("#rvOk").textContent = `Salvando ${++done}/${sel.length}…`;
+          const name = x.name.trim();
+          const barcode = validGtin(x.code) ? x.code : (x.item?.barcode || x.stock?.barcode || "");
+          let stocked = false;
+          if (x.toStock) {
+            if (x.stock) await adjustStock(x.stock, x.qty, "compra (cupom)", true);
+            else await createStock({ name, barcode, photo: x.item?.photo || "", imageUrl: x.item?.imageUrl || "", qty: x.qty, unit: x.unit, minQty: 0, location: "Despensa", expiry: "", notes: "" }, "compra (cupom)");
+            stocked = true; toStock++;
+          }
+          if (x.toList) {
+            if (x.item) {
+              await updateDoc(doc(db, "groups", listId, "items", x.item.id), { done: true, doneAt: serverTimestamp(), doneByName: S.myName, price: x.price, store, qty: x.qty, unit: x.unit, stocked: stocked || !!x.item.stocked, ...(x.item.barcode || !barcode ? {} : { barcode }) });
+            } else {
+              await addDoc(collection(db, "groups", listId, "items"), { name, qty: x.qty, unit: x.unit, price: x.price, store, barcode, photo: "", imageUrl: "", notes: "", done: true, doneAt: serverTimestamp(), doneByName: S.myName, stocked, fromReceipt: true, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
+            }
+            marked++;
+          }
+          await addDoc(collection(db, "groups", listId, "prices"), {
+            key: priceKey({ barcode, name }), name, barcode, price: x.price, unit: x.unit, store, date: serverTimestamp(), byName: S.myName,
+            rkey: normKey(x.desc), rname: x.desc, cnpj: r.cnpj || "", receiptKey: r.chave || "", purchaseDate: r.data || "",
+          });
+          if (barcode) catalogSave({ name, barcode, unit: x.unit });
+        }
+        logAction("cupom_importado", `${store || "loja"} · ${sel.length} itens · ${money(r.total || sumAll)}`);
+        close();
+        toast(`🧾 Cupom salvo: ${marked} na lista de compras${toStock ? `, ${toStock} no estoque` : ""}. Preços guardados.`, 5000);
+      } catch (e) { toast(errMsg(e), 6000); m.querySelector("#rvOk").disabled = false; draw(); }
+    };
+  });
+}
 
 // =====================================================================
 // ESTOQUE
