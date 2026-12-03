@@ -48,9 +48,19 @@
   svg { flex: none; }
 
   /* ---------- Estrutura ---------- */
-  header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  header.top { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
   .top-in { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px 10px; display: flex; align-items: center; gap: 12px; }
-  .top-title { flex: 1; min-width: 0; }
+  .top-in { display: grid !important; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "av date date btns" "av title chips btns"; column-gap: 10px; row-gap: 0; align-items: center; }
+  .top-in > .avatar { grid-area: av; }
+  .top-title { display: contents; }
+  .top-title .eyebrow { grid-area: date; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-title h1 { grid-area: title; white-space: nowrap; }
+  .top-btns { grid-area: btns; display: flex; gap: 8px; }
+  .head-chips { grid-area: chips; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+  .head-chips::-webkit-scrollbar { display: none; }
+  .head-chips .chip { padding: 6px 11px; font-size: 13px; }
+  .head-spacer { flex: 1; }
+  #app > main { padding-top: calc(var(--headH, 80px) + 6px); }
   .top-title .eyebrow { font-size: 12.5px; color: var(--muted); }
   .top-title h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; line-height: 1.15; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; overflow: hidden; border: 0; padding: 0; cursor: pointer; }
@@ -300,8 +310,12 @@
     <div class="top-in">
       <button class="avatar" id="meAvatar" title="Minha conta"></button>
       <div class="top-title"><div class="eyebrow" id="todayLbl"></div><h1 id="pageTitle">Agenda</h1></div>
-      <button class="round-btn hidden" id="btnNotif" title="Ativar lembretes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
-      <button class="round-btn" id="btnTheme" title="Tema"></button>
+      <div class="head-chips" id="calChips" data-for="agenda"></div>
+      <div class="head-chips hidden" id="listChips" data-for="compras"></div>
+      <div class="head-chips hidden" id="stockChips" data-for="estoque"></div>
+      <div class="head-spacer hidden" id="headSpacer"></div>
+      <div class="top-btns"><button class="round-btn hidden" id="btnNotif" title="Ativar lembretes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+      <button class="round-btn" id="btnTheme" title="Tema"></button></div>
     </div>
   </header>
 
@@ -313,7 +327,6 @@
 
     <!-- AGENDA -->
     <div id="tab-agenda">
-      <div class="chips" id="calChips"></div>
       <div class="card">
         <div class="cal-head">
           <h2 id="monthTitle"></h2>
@@ -331,7 +344,6 @@
 
     <!-- COMPRAS -->
     <div id="tab-compras" class="hidden">
-      <div class="chips" id="listChips"></div>
       <div id="listArea">
         <div class="hero">
           <div class="row"><div class="grow"><div class="lbl" id="shopName">Lista</div><div class="big" id="shopProgress">0 de 0</div></div><div style="font-size:34px">🛒</div></div>
@@ -347,7 +359,7 @@
           <label class="sortbox">↕︎ <select id="shopSort" aria-label="Ordenar lista de compras"></select></label></div>
         <div class="card flush" id="itemsPending"></div>
         <div class="section-title"><span>Comprados</span> <span class="count" id="cntDone">0</span><span class="grow"></span>
-          <button class="btn small" id="btnToStock">📦 Guardar no estoque</button>
+          <button class="btn small" id="btnToStock" title="Guardar os comprados no estoque">📦 Guardar</button>
           <button class="btn small ghost" id="btnClearDone">Limpar</button></div>
         <div class="card flush" id="itemsDone"></div>
         <button class="btn block" id="btnCompare" style="margin-top:6px">📊 Comparar preços entre lojas</button>
@@ -357,7 +369,6 @@
 
     <!-- ESTOQUE -->
     <div id="tab-estoque" class="hidden">
-      <div class="chips" id="stockChips"></div>
       <div id="stockArea">
         <div class="stats">
           <button class="stat brand" data-sf="all"><b id="stTotal">0</b><span>Itens</span></button>
@@ -459,10 +470,14 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.5.0";
-const APP_BUILD = "02/12/2026 23:47";
+const APP_VERSION = "1.5.1";
+const APP_BUILD = "02/12/2026 23:51";
 const CHANGELOG = [
-  { v: "1.5.0", d: APP_BUILD, items: [
+  { v: "1.5.1", d: APP_BUILD, items: [
+    "Cabeçalho fixo no topo: não rola mais junto com a tela",
+    "Calendários (Agenda) e listas (Compras e Estoque) agora ficam no cabeçalho, ao lado do título",
+  ] },
+  { v: "1.5.0", d: "02/12/2026 23:47", items: [
     "Ordenar a lista de compras: nome A→Z / Z→A, adicionados por último ou primeiro, mais caros ou mais baratos, por loja, por quem adicionou",
     "Ordenar o estoque: acabando primeiro, nome A→Z / Z→A, menor ou maior quantidade, validade mais próxima, por local, mexidos por último",
     "A ordem escolhida fica guardada no aparelho",
@@ -2206,6 +2221,8 @@ function setTab(t) {
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   Object.keys(TITLES).forEach((x) => $("tab-" + x).classList.toggle("hidden", x !== t));
   $("pageTitle").textContent = TITLES[t];
+  document.querySelectorAll(".head-chips").forEach((c) => c.classList.toggle("hidden", c.dataset.for !== t));
+  $("headSpacer").classList.toggle("hidden", ["agenda", "compras", "estoque"].includes(t));
   $("fab").classList.toggle("hidden", t === "familia" || t === "admin");
   window.scrollTo(0, 0);
   if (t === "admin" && !A.loaded) loadAdmin();
@@ -2219,6 +2236,11 @@ $("fab").onclick = () => {
   if (S.tab === "compras") itemModal(null);
   else if (S.tab === "estoque") stockModal(null);
 };
+// Altura do cabeçalho fixo (para o conteúdo começar logo abaixo dele)
+const headEl = document.querySelector("header.top");
+const setHeadH = () => document.documentElement.style.setProperty("--headH", headEl.offsetHeight + "px");
+if (window.ResizeObserver) new ResizeObserver(setHeadH).observe(headEl);
+window.addEventListener("resize", setHeadH); setHeadH();
 function renderAll() { renderAgenda(); renderCompras(); renderEstoque(); renderFamilia(); updateNotifBtn(); }
 </script>
 </body>
