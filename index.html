@@ -471,10 +471,16 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.7.0";
-const APP_BUILD = "03/12/2026 00:07";
+const APP_VERSION = "1.8.0";
+const APP_BUILD = "03/12/2026 00:22";
 const CHANGELOG = [
-  { v: "1.7.0", d: APP_BUILD, items: [
+  { v: "1.8.0", d: APP_BUILD, items: [
+    "Compromissos que se repetem: todo dia, toda semana, todo mês (no dia escolhido), todo ano, ou a cada X dias/semanas/meses/anos",
+    "Fim da repetição: nunca, em uma data ou depois de X vezes (ex.: parcelas de financiamento)",
+    "Excluir só um dia, deste dia em diante ou todas as repetições",
+    "Repetições aparecem no calendário e vão para o iPhone/Google na sincronização e na exportação",
+  ] },
+  { v: "1.7.0", d: "03/12/2026 00:07", items: [
     "Sincronização automática da agenda com o iPhone e o Google Agenda (assinatura de calendário)",
     "O que for criado, alterado ou excluído no app aparece sozinho no iPhone e no Google",
     "Cada calendário tem seu endereço secreto; o dono ativa ou desativa na aba Família ou em Agenda → Sincronizar",
@@ -730,10 +736,10 @@ const S = {
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selDay: ymd(new Date()),
   hiddenCals: new Set(JSON.parse(localStorage.getItem("af_hiddenCals") || "[]")),
-  events: {}, upcoming: {},
+  events: {}, upcoming: {}, recur: {},
   currentList: localStorage.getItem("af_list") || null,
   items: [], stock: [], stockFilter: "all", stockEdit: false,
-  unsub: { groups: null, invites: null, events: [], upcoming: [], items: null, stock: null, me: null },
+  unsub: { groups: null, invites: null, events: [], upcoming: [], recur: [], items: null, stock: null, me: null },
   bootstrapped: false,
 };
 const calendars = () => S.groups.filter((g) => g.type === "calendar").sort((a, b) => a.name.localeCompare(b.name));
@@ -851,8 +857,10 @@ function stopAll() {
   const u = S.unsub;
   u.groups?.(); u.invites?.(); u.items?.(); u.stock?.(); u.me?.();
   u.events.forEach((f) => f()); u.upcoming.forEach((f) => f());
-  S.unsub = { groups: null, invites: null, events: [], upcoming: [], items: null, stock: null, me: null };
-  S.groups = []; S.invites = []; S.events = {}; S.upcoming = {}; S.items = []; S.stock = []; S.bootstrapped = false;
+  u.recur.forEach((f) => f());
+  S.unsub = { groups: null, invites: null, events: [], upcoming: [], recur: [], items: null, stock: null, me: null };
+  S.groups = []; S.invites = []; S.events = {}; S.upcoming = {}; S.recur = {}; S.items = []; S.stock = []; S.bootstrapped = false;
+  recurSubKey = "";
   eventsSubKey = ""; upcomingSubKey = ""; itemsSubId = null;
 }
 
@@ -895,6 +903,7 @@ function createGroup(type, name, color) {
   });
 }
 function onGroupsChanged() {
+  subscribeRecur();
   setTimeout(refreshFeedsOnce, 0);
   subscribeEvents(); subscribeUpcoming();
   const ls = lists();
@@ -951,16 +960,81 @@ function subscribeUpcoming() {
     }, (e) => { console.warn(e); retryLater("upcoming", () => { upcomingSubKey = ""; subscribeUpcoming(); }); }));
   });
 }
+// ---------- Recorrência ----------
+const REPEATS = ["daily", "weekly", "monthly", "yearly"];
+const isRec = (e) => REPEATS.includes(e?.repeat);
+let recurSubKey = "";
+function subscribeRecur() {
+  const cals = calendars().filter((c) => !c._pending);
+  const key = cals.map((c) => c.id).join(",");
+  if (key === recurSubKey) return;
+  recurSubKey = key;
+  S.unsub.recur.forEach((u) => u()); S.unsub.recur = [];
+  S.recur = {};
+  cals.forEach((c) => {
+    S.unsub.recur.push(onSnapshot(query(collection(db, "groups", c.id, "events"), where("repeat", "in", REPEATS)), (snap) => {
+      S.recur[c.id] = snap.docs.map((d) => ({ id: d.id, calId: c.id, ...d.data() }));
+      renderAgenda();
+    }, (e) => { console.warn(e); retryLater("recur", () => { recurSubKey = ""; subscribeRecur(); }); }));
+  });
+}
+const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+function nthOcc(e, n) {
+  const s = parseYmd(e.date), iv = Math.max(1, Number(e.interval) || 1);
+  if (e.repeat === "daily") return addDays(s, n * iv);
+  if (e.repeat === "weekly") return addDays(s, 7 * n * iv);
+  if (e.repeat === "monthly") { const t = s.getMonth() + n * iv, y = s.getFullYear() + Math.floor(t / 12), mo = ((t % 12) + 12) % 12; return new Date(y, mo, Math.min(s.getDate(), daysIn(y, mo))); }
+  const y = s.getFullYear() + n * iv; return new Date(y, s.getMonth(), Math.min(s.getDate(), daysIn(y, s.getMonth())));
+}
+function lastOcc(e) {
+  if (e.endType === "count" && e.count) return ymd(nthOcc(e, Math.max(1, e.count) - 1));
+  if (e.endType === "until" && e.until) return e.until;
+  return null;
+}
+// Ocorrências de uma série entre duas datas (texto AAAA-MM-DD)
+function occurrences(e, from, to) {
+  const out = [], ex = new Set(e.exDates || []);
+  const maxN = e.endType === "count" ? Math.max(1, Number(e.count) || 1) : Infinity;
+  const until = e.endType === "until" && e.until ? e.until : null;
+  let n = 0;
+  if (from > e.date) {
+    const diff = (parseYmd(from) - parseYmd(e.date)) / 86400000, iv = Math.max(1, Number(e.interval) || 1);
+    n = Math.max(0, Math.floor(diff / ({ daily: 1, weekly: 7, monthly: 31, yearly: 366 }[e.repeat] * iv)) - 1);
+  }
+  for (; n < maxN && n < 20000; n++) {
+    const k = ymd(nthOcc(e, n));
+    if (k > to || (until && k > until)) break;
+    if (k >= from && !ex.has(k)) out.push({ ...e, date: k, _series: e.date, _occ: true });
+  }
+  return out;
+}
+const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+function repeatText(e) {
+  if (!isRec(e)) return "";
+  const d = parseYmd(e.date), iv = Math.max(1, Number(e.interval) || 1);
+  const base = {
+    daily: iv > 1 ? `A cada ${iv} dias` : "Todo dia",
+    weekly: iv > 1 ? `A cada ${iv} semanas (${WEEKDAYS[d.getDay()]})` : `Toda ${WEEKDAYS[d.getDay()]}`,
+    monthly: iv > 1 ? `A cada ${iv} meses, no dia ${d.getDate()}` : `Todo mês, no dia ${d.getDate()}`,
+    yearly: iv > 1 ? `A cada ${iv} anos, em ${d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}` : `Todo ano, em ${d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}`,
+  }[e.repeat];
+  const end = e.endType === "count" && e.count ? ` · ${e.count} vezes (até ${parseYmd(lastOcc(e)).toLocaleDateString("pt-BR")})`
+    : e.endType === "until" && e.until ? ` · até ${parseYmd(e.until).toLocaleDateString("pt-BR")}` : "";
+  return base + end;
+}
 const evSort = (a, b) => (a.date + (a.allDay ? "00" : a.start || "")).localeCompare(b.date + (b.allDay ? "00" : b.start || ""));
-function visibleFrom(store) {
+// Junta eventos simples (da consulta por data) com as repetições, para um período
+function visibleFrom(store, from, to) {
   const out = [];
   for (const c of calendars()) {
     if (S.hiddenCals.has(c.id)) continue;
-    for (const ev of store[c.id] || []) out.push({ ...ev, color: c.color, calName: c.name });
+    for (const ev of store[c.id] || []) if (!isRec(ev)) out.push({ ...ev, color: c.color, calName: c.name });
+    for (const ser of S.recur[c.id] || []) for (const o of occurrences(ser, from, to)) out.push({ ...o, color: c.color, calName: c.name });
   }
   return out.sort(evSort);
 }
-const visibleEvents = () => visibleFrom(S.events);
+const visibleEvents = () => { const [a, b] = monthRange(); return visibleFrom(S.events, ymd(a), ymd(b)); };
+const upcomingList = () => visibleFrom(S.upcoming, ymd(new Date()), ymd(addDays(new Date(), 30)));
 
 function evCard(e, withDate = false) {
   const d = parseYmd(e.date);
@@ -968,10 +1042,10 @@ function evCard(e, withDate = false) {
     ? `<div class="date-box"><b>${d.getDate()}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div>`
     : `<div class="time">${e.allDay ? `<b style="font-size:13px">Dia</b><span>inteiro</span>` : `<b>${esc(e.start || "")}</b><span>${esc(e.end || "")}</span>`}</div>`;
   const when = withDate ? (e.allDay ? "Dia inteiro" : esc(e.start || "") + (e.end ? "–" + esc(e.end) : "")) + " · " : "";
-  return `<div class="ev" data-ev="${e.calId}/${e.id}" data-src="${withDate ? "up" : "m"}">
+  return `<div class="ev" data-ev="${e.calId}/${e.id}/${e.date}" data-src="${withDate ? "up" : "m"}">
     ${left}<div class="bar" style="background:${esc(e.color)}"></div>
     <div class="grow"><div class="t">${esc(e.title)}</div>
-      <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}</div></div>
+      <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}${isRec(e) ? " · 🔁" : ""}</div></div>
   </div>`;
 }
 function renderAgenda() {
@@ -1004,10 +1078,12 @@ function renderAgenda() {
   $("dayTitle").textContent = sel.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
   const list = byDay[S.selDay] || [];
   $("dayEvents").innerHTML = list.length ? list.map((e) => evCard(e)).join("") : `<div class="card empty"><div class="big">🗓️</div>Nada marcado neste dia.</div>`;
-  const up = visibleFrom(S.upcoming).slice(0, 8);
+  const up = upcomingList().slice(0, 8);
   $("upcoming").innerHTML = up.length ? up.map((e) => evCard(e, true)).join("") : `<div class="card empty">Nenhum evento nos próximos 30 dias.</div>`;
   document.querySelectorAll("#tab-agenda [data-ev]").forEach((el) => el.onclick = () => {
-    const [cid, eid] = el.dataset.ev.split("/");
+    const [cid, eid, day] = el.dataset.ev.split("/");
+    const ser = (S.recur[cid] || []).find((x) => x.id === eid);
+    if (ser) return eventModal(ser, day);
     const ev = (el.dataset.src === "up" ? S.upcoming : S.events)[cid]?.find((x) => x.id === eid);
     if (ev) eventModal(ev);
   });
@@ -1019,7 +1095,7 @@ $("addDayBtn").onclick = () => eventModal(null);
 $("btnExport").onclick = () => exportModal();
 $("btnSync").onclick = () => syncPicker();
 
-function eventModal(ev) {
+function eventModal(ev, occDate = null) {
   const editable = calendars().filter(canEdit);
   if (!ev && !editable.length) { toast("Você não tem calendário onde possa criar eventos."); return; }
   const cal = ev ? groupById(ev.calId) : null;
@@ -1032,7 +1108,22 @@ function eventModal(ev) {
     <label class="f">Título</label><input type="text" id="evTitle" value="${esc(v.title)}" ${dis} placeholder="Ex.: Aniversário, consulta, culto">
     <div class="grid2">
       <div><label class="f">Calendário</label><select id="evCal" ${ro || ev ? "disabled" : ""}>${calOpts}</select></div>
-      <div><label class="f">Data</label><input type="date" id="evDate" value="${esc(v.date)}" ${dis}></div>
+      <div><label class="f" id="evDateLbl">${isRec(v) ? "Começa em" : "Data"}</label><input type="date" id="evDate" value="${esc(v.date)}" ${dis}></div>
+    </div>
+    ${ev && isRec(ev) ? `<div class="dica" style="margin-top:10px">🔁 Compromisso que se repete${occDate ? ` — você abriu o dia <b>${parseYmd(occDate).toLocaleDateString("pt-BR")}</b>` : ""}. Alterar aqui muda <b>todas</b> as repetições.</div>` : ""}
+    <label class="f">Repetir</label>
+    <select id="evRep" ${dis}></select>
+    <div id="evRepBox" class="hidden">
+      <div class="grid2">
+        <div><label class="f">A cada</label><div class="row" style="gap:6px"><input type="number" id="evIv" min="1" max="99" value="${esc(v.interval || 1)}" ${dis} style="width:70px"><span class="muted small" id="evIvUnit"></span></div></div>
+        <div><label class="f">Termina</label><select id="evEnd2" ${dis}>
+          <option value="never" ${!v.endType || v.endType === "never" ? "selected" : ""}>Nunca</option>
+          <option value="until" ${v.endType === "until" ? "selected" : ""}>Em uma data</option>
+          <option value="count" ${v.endType === "count" ? "selected" : ""}>Depois de X vezes</option></select></div>
+      </div>
+      <div id="evUntilBox" class="hidden"><label class="f">Até o dia</label><input type="date" id="evUntil" value="${esc(v.until || "")}" ${dis}></div>
+      <div id="evCountBox" class="hidden"><label class="f">Quantas vezes (ex.: nº de parcelas)</label><input type="number" id="evCount" min="1" max="999" value="${esc(v.count || 12)}" ${dis}></div>
+      <p class="muted small" id="evRepSum" style="margin:8px 0 0"></p>
     </div>
     <label class="row" style="margin-top:14px;gap:10px;font-weight:600"><input type="checkbox" id="evAll" ${v.allDay ? "checked" : ""} ${dis} style="width:20px;height:20px"> Dia inteiro</label>
     <div class="grid2" id="evTimes">
@@ -1053,11 +1144,39 @@ function eventModal(ev) {
     </div>`, (m, close) => {
     const syncTimes = () => m.querySelector("#evTimes").classList.toggle("hidden", m.querySelector("#evAll").checked);
     m.querySelector("#evAll").onchange = syncTimes; syncTimes();
+    // Recorrência
+    const repSel = m.querySelector("#evRep");
+    const readRep = () => {
+      const repeat = repSel.value;
+      if (!REPEATS.includes(repeat)) return { repeat: "none" };
+      return { repeat, interval: Math.max(1, Math.min(99, parseInt(m.querySelector("#evIv").value) || 1)), endType: m.querySelector("#evEnd2").value,
+        until: m.querySelector("#evUntil").value || "", count: Math.max(1, Math.min(999, parseInt(m.querySelector("#evCount").value) || 1)) };
+    };
+    const refreshRep = () => {
+      const dt = m.querySelector("#evDate").value || ymd(new Date()), d = parseYmd(dt), cur = repSel.value || v.repeat || "none";
+      repSel.innerHTML = [["none", "Não repete"], ["daily", "Todo dia"], ["weekly", `Toda semana (${WEEKDAYS[d.getDay()]})`],
+        ["monthly", `Todo mês (dia ${d.getDate()})`], ["yearly", `Todo ano (${d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })})`]]
+        .map(([k, l]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${l}</option>`).join("");
+      const on = REPEATS.includes(repSel.value);
+      m.querySelector("#evRepBox").classList.toggle("hidden", !on);
+      m.querySelector("#evDateLbl").textContent = on ? "Começa em" : "Data";
+      m.querySelector("#evIvUnit").textContent = { daily: "dia(s)", weekly: "semana(s)", monthly: "mês(es)", yearly: "ano(s)" }[repSel.value] || "";
+      const et = m.querySelector("#evEnd2").value;
+      m.querySelector("#evUntilBox").classList.toggle("hidden", et !== "until");
+      m.querySelector("#evCountBox").classList.toggle("hidden", et !== "count");
+      const r = readRep();
+      m.querySelector("#evRepSum").textContent = on ? "🔁 " + repeatText({ ...r, date: dt }) + (d.getDate() > 28 && r.repeat === "monthly" ? " (nos meses mais curtos, no último dia)" : "") : "";
+    };
+    ["#evDate", "#evIv", "#evEnd2", "#evUntil", "#evCount"].forEach((q) => m.querySelector(q).addEventListener("input", refreshRep));
+    repSel.addEventListener("change", refreshRep);
+    m.querySelector("#evEnd2").addEventListener("change", refreshRep);
+    refreshRep();
     m.querySelector("#evCancel").onclick = close;
     const read = () => ({
       title: m.querySelector("#evTitle").value.trim(), date: m.querySelector("#evDate").value,
       allDay: m.querySelector("#evAll").checked, start: m.querySelector("#evStart").value, end: m.querySelector("#evEnd").value,
       location: m.querySelector("#evLoc").value.trim(), reminder: Number(m.querySelector("#evRem").value), notes: m.querySelector("#evNotes").value.trim(),
+      ...readRep(),
     });
     if (ev) {
       m.querySelector("#evGcal").onclick = () => window.open(gcalUrl({ ...ev, ...read() }), "_blank");
@@ -1069,6 +1188,9 @@ function eventModal(ev) {
       if (!d.title) { toast("Dê um título ao evento."); return; }
       if (!d.date) { toast("Escolha a data."); return; }
       if (!d.allDay && !d.start) { toast("Informe a hora de início."); return; }
+      if (isRec(d) && d.endType === "until" && (!d.until || d.until < d.date)) { toast("A data final da repetição precisa ser depois do início."); return; }
+      if (!isRec(d)) { d.interval = 1; d.endType = "never"; d.until = ""; d.count = 0; }
+      if (ev && isRec(ev) && ev.exDates) d.exDates = isRec(d) && d.date === ev.date ? ev.exDates : [];
       b.target.disabled = true;
       try {
         if (ev) { await updateDoc(doc(db, "groups", ev.calId, "events", ev.id), { ...d, updatedAt: serverTimestamp() }); logAction("evento_editado", d.title); scheduleFeed(ev.calId); }
@@ -1077,16 +1199,38 @@ function eventModal(ev) {
           await addDoc(collection(db, "groups", calId, "events"), { ...d, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
           logAction("evento_criado", d.title); scheduleFeed(calId);
         }
-        S.selDay = d.date;
-        const dd = parseYmd(d.date);
+        if (!(isRec(d) && occDate)) S.selDay = d.date;
+        const dd = parseYmd(S.selDay);
         if (dd.getMonth() !== S.month.getMonth() || dd.getFullYear() !== S.month.getFullYear()) { S.month = new Date(dd.getFullYear(), dd.getMonth(), 1); subscribeEvents(); }
         close(); renderAgenda(); toast("Evento salvo ✓");
         if (d.reminder >= 0 && "Notification" in window && Notification.permission === "default") toast("Toque no sininho lá em cima para ativar os lembretes.", 3500);
       } catch (e) { b.target.disabled = false; toast(errMsg(e)); }
     };
     if (ev) m.querySelector("#evDel").onclick = async () => {
-      if (!(await confirmBox(`Excluir "${ev.title}"?`, "Excluir"))) return;
-      try { await deleteDoc(doc(db, "groups", ev.calId, "events", ev.id)); logAction("evento_excluido", ev.title); scheduleFeed(ev.calId); close(); } catch (e) { toast(errMsg(e)); }
+      const ref = doc(db, "groups", ev.calId, "events", ev.id);
+      const done = () => { logAction("evento_excluido", ev.title); scheduleFeed(ev.calId); close(); };
+      if (!isRec(ev)) {
+        if (!(await confirmBox(`Excluir "${ev.title}"?`, "Excluir"))) return;
+        try { await deleteDoc(ref); done(); } catch (e) { toast(errMsg(e)); }
+        return;
+      }
+      const day = occDate || ev.date;
+      openModal(`<h3>Excluir compromisso que se repete</h3><p class="muted small" style="margin:0">"${esc(ev.title)}" · ${esc(repeatText(ev))}</p>
+        <div style="display:grid;gap:10px;margin-top:16px">
+          <button class="btn block" data-x="one">Só o dia ${parseYmd(day).toLocaleDateString("pt-BR")}</button>
+          <button class="btn block" data-x="next">Deste dia em diante</button>
+          <button class="btn danger block" data-x="all">Todas as repetições</button>
+        </div><div class="actions"><button class="btn ghost" data-x="no">Cancelar</button></div>`, (m2, close2) => {
+        m2.querySelectorAll("[data-x]").forEach((bt) => bt.onclick = async () => {
+          const x = bt.dataset.x; close2(); if (x === "no") return;
+          try {
+            if (x === "all" || (x === "next" && day <= ev.date)) await deleteDoc(ref);
+            else if (x === "one") await updateDoc(ref, { exDates: arrayUnion(day), updatedAt: serverTimestamp() });
+            else await updateDoc(ref, { endType: "until", until: ymd(addDays(parseYmd(day), -1)), updatedAt: serverTimestamp() });
+            done(); toast("Excluído ✓");
+          } catch (e) { toast(errMsg(e)); }
+        });
+      });
     };
   });
 }
@@ -1101,6 +1245,7 @@ function evDates(e) {
 function gcalUrl(e) {
   const d = evDates(e);
   const p = new URLSearchParams({ action: "TEMPLATE", text: e.title, dates: `${d.s}/${d.e}`, details: e.notes || "", location: e.location || "", ctz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  if (isRec(e)) p.set("recur", rruleOf(e));
   return "https://calendar.google.com/calendar/render?" + p.toString();
 }
 // ---------- Exportar para Google Agenda / iPhone (arquivo .ics) ----------
@@ -1109,6 +1254,16 @@ function foldIcs(line) { // linhas de no máx. 75 caracteres (padrão do calend�
   const out = []; let l = line;
   while (l.length > 74) { out.push(l.slice(0, 74)); l = " " + l.slice(74); }
   out.push(l); return out.join("\r\n");
+}
+function rruleOf(e) {
+  let r = "RRULE:FREQ=" + { daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" }[e.repeat];
+  const iv = Math.max(1, Number(e.interval) || 1); if (iv > 1) r += ";INTERVAL=" + iv;
+  const day = parseYmd(e.date).getDate();
+  if (e.repeat === "monthly" && day > 28) r += ";BYMONTHDAY=" + [28, 29, 30, 31].filter((x) => x <= day).join(",") + ";BYSETPOS=-1";
+  if (e.repeat === "yearly" && e.date.slice(5) === "02-29") r += ";BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1";
+  if (e.endType === "count" && e.count) r += ";COUNT=" + e.count;
+  else if (e.endType === "until" && e.until) r += ";UNTIL=" + e.until.replace(/-/g, "") + (e.allDay ? "" : "T235959");
+  return r;
 }
 function buildIcs(events, calName) {
   const now = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
@@ -1119,6 +1274,11 @@ function buildIcs(events, calName) {
     const d = evDates(e);
     L.push("BEGIN:VEVENT", `UID:${e.id}@app-familia-sda`, `DTSTAMP:${now}`,
       d.allDay ? `DTSTART;VALUE=DATE:${d.s}` : `DTSTART:${d.s}`, d.allDay ? `DTEND;VALUE=DATE:${d.e}` : `DTEND:${d.e}`, `SUMMARY:${escI(e.title)}`);
+    if (isRec(e)) {
+      L.push(rruleOf(e));
+      if (e.exDates?.length) L.push(e.allDay ? "EXDATE;VALUE=DATE:" + e.exDates.map((x) => x.replace(/-/g, "")).join(",")
+        : "EXDATE:" + e.exDates.map((x) => x.replace(/-/g, "") + "T" + (e.start || "09:00").replace(":", "") + "00").join(","));
+    }
     if (e.location) L.push(`LOCATION:${escI(e.location)}`);
     const desc = [e.notes, e.calName ? "Calendário: " + e.calName : ""].filter(Boolean).join("\n");
     if (desc) L.push(`DESCRIPTION:${escI(desc)}`);
@@ -1160,8 +1320,11 @@ async function regenerateFeed(calId) {
   const g = groupById(calId);
   if (!g?.feedToken) return;
   const since = ymd(addDays(new Date(), -120));
-  const snap = await getDocs(query(collection(db, "groups", calId, "events"), where("date", ">=", since)));
-  const evs = snap.docs.map((d) => ({ id: d.id, ...d.data(), calName: g.name })).sort(evSort);
+  const col = collection(db, "groups", calId, "events");
+  const [s1, s2] = await Promise.all([getDocs(query(col, where("date", ">=", since))), getDocs(query(col, where("repeat", "in", REPEATS)))]);
+  const map = new Map();
+  [...s1.docs, ...s2.docs].forEach((d) => map.set(d.id, { id: d.id, ...d.data(), calName: g.name }));
+  const evs = [...map.values()].filter((e) => !isRec(e) || !lastOcc(e) || lastOcc(e) >= since).sort(evSort);
   await setDoc(doc(db, "feeds", g.feedToken), { gid: calId, name: g.name, ics: buildIcs(evs, g.name), n: evs.length, updatedAt: serverTimestamp(), byName: S.myName });
 }
 const feedTimers = {};
@@ -1283,8 +1446,11 @@ function exportModal() {
         const c = groupById(id);
         let q = collection(db, "groups", id, "events");
         if (per !== "all") q = until ? query(q, where("date", ">=", today), where("date", "<=", until)) : query(q, where("date", ">=", today));
-        const snap = await getDocs(q);
-        snap.docs.forEach((d) => all.push({ id: d.id, ...d.data(), calName: c?.name || "" }));
+        const [snap, rsnap] = await Promise.all([getDocs(q), getDocs(query(collection(db, "groups", id, "events"), where("repeat", "in", REPEATS)))]);
+        const seen = new Set();
+        snap.docs.forEach((d) => { seen.add(d.id); all.push({ id: d.id, ...d.data(), calName: c?.name || "" }); });
+        rsnap.docs.forEach((d) => { if (seen.has(d.id)) return; const e = { id: d.id, ...d.data(), calName: c?.name || "" };
+          if (per === "all" || ((!lastOcc(e) || lastOcc(e) >= today) && (!until || e.date <= until))) all.push(e); });
       }
       all.sort(evSort);
       if (!all.length) { toast("Nenhum evento nesse período."); return null; }
@@ -1317,7 +1483,7 @@ function checkReminders() {
   if (!S.user) return;
   const now = Date.now();
   const sent = JSON.parse(localStorage.getItem("af_sent") || "{}");
-  for (const e of visibleFrom(S.upcoming)) {
+  for (const e of upcomingList()) {
     if (!(e.reminder >= 0)) continue;
     const [y, mo, d] = e.date.split("-").map(Number);
     const [h, mi] = (e.allDay ? "08:00" : e.start || "09:00").split(":").map(Number);
