@@ -233,7 +233,8 @@
   @keyframes up { from { transform: translateY(30px); opacity: .5; } }
   @keyframes fade { from { opacity: 0; } }
   .photo-prev { width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; background: var(--bg2); margin-top: 6px; }
-  #reader { width: 100%; border-radius: 14px; overflow: hidden; }
+  #reader { width: 100%; }
+  #reader video { width: 100% !important; display: block; object-fit: cover; }
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 14px; z-index: 50; font-size: 14px; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.2); animation: up .2s; }
   .banner { background: var(--warn-soft); color: var(--ink2); border-radius: 14px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; }
   .changelog h4 { margin: 14px 0 2px; font-size: 15px; }
@@ -439,10 +440,16 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.3.0";
-const APP_BUILD = "02/12/2026 22:45";
+const APP_VERSION = "1.4.0";
+const APP_BUILD = "02/12/2026 23:01";
 const CHANGELOG = [
-  { v: "1.3.0", d: APP_BUILD, items: [
+  { v: "1.4.0", d: APP_BUILD, items: [
+    "Câmera mais sensível: lê a imagem inteira em alta resolução, com foco contínuo, zoom e lanterna (Android), sem precisar encostar no produto",
+    "Foto do código: usa a câmera do celular, que foca melhor, e lê o código na foto",
+    "Identificação pela foto com inteligência artificial (Gemini): reconhece nome, marca e tamanho pela embalagem",
+    "Código não reconhecido fica guardado e o app pede o nome ou a foto; tudo vai para o catálogo da família",
+  ] },
+  { v: "1.3.0", d: "02/12/2026 22:45", items: [
     "Leitor de código de barras mais preciso: quadro maior, foco contínuo, alta resolução e conferência do dígito verificador",
     "Busca do produto em 4 bases públicas (alimentos, higiene/beleza, produtos em geral e pet)",
     "Catálogo da família: produto digitado uma vez fica reconhecido para todos nas próximas leituras",
@@ -496,7 +503,7 @@ const ACTION_LABEL = {
   acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
   item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
   estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
-  usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
+  ia_foto: "identificou produto pela foto", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
 };
 
 // ---------- Ícones ----------
@@ -1214,6 +1221,20 @@ function bindPhoto(m, v, state) {
   };
   m.querySelector("#phRm").onclick = () => { state.photo = ""; prev.src = state.imageUrl || ""; prev.classList.toggle("hidden", !state.imageUrl); m.querySelector("#phRm").classList.add("hidden"); };
 }
+async function fillFromScan(m, state, nameSel, barSel, code, prod, photo) {
+  if (code) m.querySelector(barSel).value = code;
+  const p = prod || (code ? await lookupBarcode(code) : null);
+  const pv = m.querySelector("#phPrev");
+  if (p) {
+    if (!m.querySelector(nameSel).value.trim()) m.querySelector(nameSel).value = p.name;
+    const im = p.photo || p.image || photo;
+    if (im && !state.photo) { if (p.photo || (!p.image && photo)) state.photo = p.photo || photo; else state.imageUrl = p.image; pv.src = im; pv.classList.remove("hidden"); }
+    toast("Produto encontrado (" + p.source + "): " + p.name, 3500);
+  } else {
+    if (photo && !state.photo) { state.photo = photo; pv.src = photo; pv.classList.remove("hidden"); }
+    toast(code ? "Código guardado. Digite o nome: ele fica no catálogo da família." : "Digite o nome do produto.", 4500);
+  }
+}
 function itemModal(it, prefill = {}) {
   const g = groupById(S.currentList); if (!g) return;
   const editable = canEdit(g);
@@ -1256,15 +1277,8 @@ function itemModal(it, prefill = {}) {
     }).catch(() => { m.querySelector("#itHist").textContent = "Não foi possível carregar o histórico."; });
     if (!editable) return;
     bindPhoto(m, v, state);
-    m.querySelector("#itScan").onclick = () => scanBarcode(async (code) => {
-      m.querySelector("#itBar").value = code;
-      const p = await lookupBarcode(code);
-      if (p) {
-        if (!m.querySelector("#itName").value.trim()) m.querySelector("#itName").value = p.name;
-        if ((p.photo || p.image) && !state.photo) { if (p.photo) state.photo = p.photo; else state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.photo || p.image; pv.classList.remove("hidden"); }
-        toast("Produto encontrado (" + p.source + "): " + p.name);
-      } else toast("Código lido, mas o produto não está nas bases. Digite o nome: ele fica guardado para a família.", 4500);
-    });
+    m.querySelector("#itScan").onclick = () => scanBarcode((code, prod, photo) => fillFromScan(m, state, "#itName", "#itBar", code, prod, photo));
+
     m.querySelector("#itSave").onclick = async (b) => {
       const d = {
         name: m.querySelector("#itName").value.trim(), qty: toNum(m.querySelector("#itQty").value) || 1, unit: m.querySelector("#itUnit").value,
@@ -1460,15 +1474,8 @@ function stockModal(st, prefill = {}) {
     }).catch(() => { m.querySelector("#sMoves").textContent = "Não foi possível carregar."; });
     if (!editable) return;
     bindPhoto(m, v, state);
-    m.querySelector("#sScan").onclick = () => scanBarcode(async (code) => {
-      m.querySelector("#sBar").value = code;
-      const p = await lookupBarcode(code);
-      if (p) {
-        if (!m.querySelector("#sName").value.trim()) m.querySelector("#sName").value = p.name;
-        if ((p.photo || p.image) && !state.photo) { if (p.photo) state.photo = p.photo; else state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.photo || p.image; pv.classList.remove("hidden"); }
-        toast("Produto encontrado (" + p.source + "): " + p.name);
-      } else toast("Código lido, mas o produto não está nas bases. Digite o nome: ele fica guardado para a família.", 4500);
-    });
+    m.querySelector("#sScan").onclick = () => scanBarcode((code, prod, photo) => fillFromScan(m, state, "#sName", "#sBar", code, prod, photo));
+
     if (st) m.querySelector("#sToList").onclick = async () => {
       const already = S.items.find((i) => !i.done && keysOf(i).some((k) => keysOf(st).includes(k)));
       if (already) { toast("Já está na lista de compras."); return; }
@@ -1577,36 +1584,168 @@ async function lookupBarcode(code) {
   const res = await Promise.all(tries);
   return res.find(Boolean) || null;
 }
-// Lê o código e já busca o produto. onResult(code, produto|null)
+// ---------- Identificação pela foto (IA Gemini via Firebase AI Logic) ----------
+const AI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+const RECAPTCHA_SITE_KEY = ""; // App Check (reCAPTCHA v3): preenchido na configuração
+let aiMods = null, appCheckOn = false;
+async function aiModel(name) {
+  if (!aiMods) aiMods = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js");
+  if (RECAPTCHA_SITE_KEY && !appCheckOn) {
+    const ac = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js");
+    ac.initializeAppCheck(fbApp, { provider: new ac.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+    appCheckOn = true;
+  }
+  const ai = aiMods.getAI(fbApp, { backend: new aiMods.GoogleAIBackend() });
+  return aiMods.getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: "application/json", temperature: 0.1 } });
+}
+async function identifyByPhoto(dataUrl) {
+  const prompt = `Você recebe a foto de um produto vendido no Brasil (supermercado, farmácia, limpeza, higiene, pet etc.).
+Identifique o produto pela embalagem e responda SOMENTE com JSON neste formato:
+{"nome": "nome curto como está na embalagem, com tipo, marca e tamanho. Ex.: Cereal Sucrilhos Kellogg's 240g", "marca": "marca ou null", "unidade": "um destes: un, kg, g, L, ml, pct, cx, dz, rolo", "codigo_barras": "somente os dígitos do código de barras se estiverem legíveis na foto, senão null", "confianca": "alta, media ou baixa"}
+Se a foto não mostrar um produto, use "nome": null.`;
+  const part = { inlineData: { data: dataUrl.split(",")[1], mimeType: "image/jpeg" } };
+  let lastErr;
+  for (const name of AI_MODELS) {
+    try {
+      const model = await aiModel(name);
+      const r = await model.generateContent([prompt, part]);
+      const txt = r.response.text().replace(/^```json|```$/g, "").trim();
+      const j = JSON.parse(txt);
+      logAction("ia_foto", j?.nome || "não identificado");
+      return j;
+    } catch (e) { lastErr = e; console.warn(name, e); }
+  }
+  throw lastErr;
+}
+// Tira foto com a câmera do próprio celular (mais nítida) e devolve a imagem
+function takePhoto() {
+  return new Promise((resolve) => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*"; inp.capture = "environment";
+    inp.onchange = () => resolve(inp.files[0] || null);
+    inp.click();
+  });
+}
+// Lê código de barras de uma foto
+async function decodeFromFile(file) {
+  if (!window.Html5Qrcode) return null;
+  let div = $("scanFileTmp");
+  if (!div) { div = document.createElement("div"); div.id = "scanFileTmp"; div.style.display = "none"; document.body.appendChild(div); }
+  try {
+    const F = window.Html5QrcodeSupportedFormats;
+    const h = new Html5Qrcode("scanFileTmp", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    const r = await h.scanFileV2(file, false);
+    const c = (r.decodedText || "").trim();
+    return validGtin(c) ? c : null;
+  } catch { return null; }
+}
+// Foto da embalagem -> código (se der) + nome pela IA
+async function photoIdentify() {
+  const file = await takePhoto();
+  if (!file) return null;
+  const closeWait = openModal(`<div class="empty"><div class="big">🤖</div>Analisando a foto…<br><span class="small">Lendo o código e identificando a embalagem</span></div>`);
+  try {
+    const [code, img] = await Promise.all([decodeFromFile(file), compressImage(file, 1024, 0.75)]);
+    let p = code ? await lookupBarcode(code) : null;
+    let ai = null;
+    if (!p) { try { ai = await identifyByPhoto(img); } catch (e) { ai = { erro: e }; } }
+    const thumb = await compressImage(file, 600, 0.62);
+    closeWait();
+    if (p) return { code, product: { ...p, photo: p.photo || (p.image ? "" : thumb) } };
+    if (ai?.erro) { toast(aiErrMsg(ai.erro), 6000); return { code: code || "", product: null, photo: thumb }; }
+    const aiCode = ai?.codigo_barras && validGtin(String(ai.codigo_barras).replace(/\D/g, "")) ? String(ai.codigo_barras).replace(/\D/g, "") : "";
+    const finalCode = code || aiCode;
+    if (!code && aiCode) { const p2 = await lookupBarcode(aiCode); if (p2) return { code: aiCode, product: { ...p2, photo: p2.photo || (p2.image ? "" : thumb) } }; }
+    if (!ai?.nome) return { code: finalCode, product: null, photo: thumb };
+    return { code: finalCode, product: { name: ai.nome, brand: ai.marca || "", unit: UNITS.includes(ai.unidade) ? ai.unidade : "un", photo: thumb, image: "", source: "foto (inteligência artificial)" + (ai.confianca === "baixa" ? " · confira o nome" : "") } };
+  } catch (e) { closeWait(); toast(errMsg(e)); return null; }
+}
+function aiErrMsg(e) {
+  const t = String(e?.message || e);
+  if (/app.?check|attestation/i.test(t)) return "A identificação por foto ainda está sendo ativada (proteção App Check). Tente mais tarde ou digite o nome.";
+  if (/not.?enabled|SERVICE_DISABLED|has not been used|api-not-enabled/i.test(t)) return "A identificação por foto ainda não foi ativada no Firebase. Digite o nome por enquanto.";
+  if (/quota|429|RESOURCE_EXHAUSTED/i.test(t)) return "Limite gratuito de identificações atingido por agora. Tente daqui a pouco ou digite o nome.";
+  return "Não consegui identificar pela foto. Digite o nome do produto.";
+}
+
+// Leitor ao vivo: tela cheia, alta resolução, zoom e lanterna
+// onCode(codigo, produtoIdentificado|null, fotoMiniatura|null)
 function scanBarcode(onCode) {
   if (!window.Html5Qrcode) { toast("Leitor indisponível. Verifique a internet."); return; }
   let scanner, done = false;
   openModal(`<h3>Aponte para o código de barras</h3>
-    <p class="muted small" style="margin:0 0 8px">Deixe o código na horizontal, dentro do quadro, a uns 15 cm. Com boa luz fica mais rápido.</p>
-    <div id="reader"></div>
+    <p class="muted small" style="margin:0 0 8px">Pode ficar a uns 20–30 cm. Use o zoom se o código for pequeno.</p>
+    <div id="readerWrap" style="position:relative;border-radius:14px;overflow:hidden;background:#000;min-height:220px">
+      <div id="reader"></div>
+      <div style="position:absolute;left:7%;right:7%;top:50%;height:2px;background:rgba(255,60,60,.85);box-shadow:0 0 8px rgba(255,60,60,.9);pointer-events:none"></div>
+    </div>
+    <div class="row hidden" id="camTools" style="margin-top:10px;gap:10px">
+      <span class="small muted">Zoom</span><input type="range" id="camZoom" class="grow" min="1" max="1" step="0.1" value="1" style="accent-color:var(--brand)">
+      <button class="btn small hidden" id="camTorch" type="button">🔦 Luz</button>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <button class="btn" id="scPhotoCode" type="button">📸 Foto do código</button>
+      <button class="btn" id="scPhotoAI" type="button">🤖 Identificar pela embalagem</button>
+    </div>
     <label class="f">Ou digite os números do código</label>
     <div class="row"><input type="text" inputmode="numeric" id="manualCode" placeholder="Ex.: 7896004007427"><button class="btn primary" id="manualOk">OK</button></div>
     <div class="actions"><button class="btn ghost" id="scClose">Cancelar</button></div>`, (m, close, bg) => {
-    const finish = (code) => { if (done) return; done = true; if (navigator.vibrate) navigator.vibrate(80); close(); onCode(code); };
+    const stop = () => { if (scanner) { try { scanner.stop().catch(() => {}); } catch {} scanner = null; } };
+    const finish = (code, product = null, photo = null) => { if (done) return; done = true; if (navigator.vibrate) navigator.vibrate(80); stop(); close(); onCode(code, product, photo); };
     m.querySelector("#scClose").onclick = close;
     m.querySelector("#manualOk").onclick = () => { const c = m.querySelector("#manualCode").value.replace(/\D/g, ""); if (c) finish(c); };
     m.querySelector("#manualCode").addEventListener("keydown", (e) => { if (e.key === "Enter") m.querySelector("#manualOk").click(); });
-    bg.addEventListener("closing", () => { if (scanner) { try { scanner.stop().catch(() => {}); } catch {} } });
+    bg.addEventListener("closing", stop);
+    // Foto do código (usa a câmera nativa, que foca melhor)
+    m.querySelector("#scPhotoCode").onclick = async () => {
+      stop();
+      const file = await takePhoto(); if (!file) return;
+      const w = openModal(`<div class="empty"><div class="big">🔎</div>Lendo o código na foto…</div>`);
+      const code = await decodeFromFile(file); w();
+      if (code) return finish(code);
+      toast("Não achei o código na foto. Vou tentar identificar a embalagem…", 3500);
+      const r = await (async () => {
+        const img = await compressImage(file, 1024, 0.75), thumb = await compressImage(file, 600, 0.62);
+        const w2 = openModal(`<div class="empty"><div class="big">🤖</div>Identificando a embalagem…</div>`);
+        try { const ai = await identifyByPhoto(img); w2(); return { ai, thumb }; } catch (e) { w2(); toast(aiErrMsg(e), 6000); return { ai: null, thumb }; }
+      })();
+      const ai = r.ai, c2 = ai?.codigo_barras ? String(ai.codigo_barras).replace(/\D/g, "") : "";
+      finish(validGtin(c2) ? c2 : "", ai?.nome ? { name: ai.nome, brand: ai.marca || "", unit: UNITS.includes(ai.unidade) ? ai.unidade : "un", photo: r.thumb, image: "", source: "foto (inteligência artificial)" } : null, r.thumb);
+    };
+    m.querySelector("#scPhotoAI").onclick = async () => {
+      stop();
+      const r = await photoIdentify();
+      if (r) finish(r.code || "", r.product, r.photo || r.product?.photo || null);
+    };
     const F = window.Html5QrcodeSupportedFormats;
     scanner = new Html5Qrcode("reader", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-    // Exige duas leituras iguais seguidas para evitar número errado
-    let last = "", hits = 0;
+    // Sem "quadro": analisa a imagem inteira, em alta resolução, para ler de longe
     scanner.start({ facingMode: "environment" }, {
-      fps: 15, aspectRatio: 1.3333,
-      qrbox: (w, h) => ({ width: Math.floor(w * 0.88), height: Math.floor(Math.min(h * 0.45, w * 0.42)) }),
-      videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] },
-    }, (text) => {
-      const c = text.trim();
-      if (!validGtin(c)) return;
-      if (c === last) hits++; else { last = c; hits = 1; }
-      if (hits >= 2 || c.length !== 13) finish(c);
-    }, () => {})
-      .catch(() => { m.querySelector("#reader").innerHTML = `<div class="banner">Não consegui abrir a câmera. Permita o acesso à câmera nas configurações do navegador ou digite o código abaixo.</div>`; scanner = null; });
+      fps: 15, disableFlip: true,
+      videoConstraints: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    }, (text) => { const c = text.trim(); if (validGtin(c)) finish(c); }, () => {})
+      .then(() => {
+        try {
+          const caps = scanner.getRunningTrackCapabilities?.() || {};
+          const adv = [];
+          if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) adv.push({ focusMode: "continuous" });
+          if (caps.zoom) {
+            const z = m.querySelector("#camZoom");
+            z.min = caps.zoom.min || 1; z.max = Math.min(caps.zoom.max || 1, 6); z.step = caps.zoom.step || 0.1;
+            const start = Math.min(Number(z.max), Math.max(Number(z.min), 1.8));
+            z.value = start; adv.push({ zoom: start });
+            z.oninput = () => scanner?.applyVideoConstraints({ advanced: [{ zoom: Number(z.value) }] }).catch(() => {});
+            m.querySelector("#camTools").classList.remove("hidden");
+          }
+          if (caps.torch) {
+            let on = false; const t = m.querySelector("#camTorch");
+            t.classList.remove("hidden"); m.querySelector("#camTools").classList.remove("hidden");
+            t.onclick = () => { on = !on; scanner?.applyVideoConstraints({ advanced: [{ torch: on }] }).catch(() => {}); t.classList.toggle("primary", on); };
+          }
+          if (adv.length) scanner.applyVideoConstraints({ advanced: adv }).catch(() => {});
+        } catch (e) { console.warn(e); }
+      })
+      .catch(() => { m.querySelector("#readerWrap").innerHTML = `<div class="banner" style="margin:0">Não consegui abrir a câmera ao vivo. Use "Foto do código" ou "Identificar pela embalagem" abaixo, ou digite o código.</div>`; scanner = null; });
   });
 }
 // Depois de ler: mostra o produto e pergunta o destino
@@ -1614,33 +1753,45 @@ async function scanAndChoose(defaultDest) {
   const g = groupById(S.currentList);
   if (!g) return toast("Crie uma lista na aba Família.");
   if (!canEdit(g)) return toast("Você é leitor nesta lista.");
-  scanBarcode(async (code) => {
-    const inStock = S.stock.find((s) => gtinVariants(code).includes(s.barcode));
+  scanBarcode((code, aiProduct, photo) => showProductChoice(code, aiProduct, photo, defaultDest));
+}
+async function showProductChoice(code, aiProduct, photo, defaultDest) {
+  const inStock = code ? S.stock.find((s) => gtinVariants(code).includes(s.barcode)) : null;
+  let p = aiProduct;
+  if (!p && inStock) p = { name: inStock.name, image: inStock.imageUrl || "", photo: inStock.photo || "", source: "seu estoque" };
+  if (!p && code) {
     const closeWait = openModal(`<div class="empty"><div class="big">🔎</div>Procurando o código <b>${esc(code)}</b>…</div>`);
-    const p = inStock ? { name: inStock.name, image: inStock.imageUrl || "", photo: inStock.photo || "", source: "seu estoque" } : await lookupBarcode(code);
-    closeWait();
-    const img = p?.photo || p?.image;
-    openModal(`
-      <div class="row">${img ? `<img class="thumb" src="${esc(img)}" style="width:64px;height:64px">` : `<div class="thumb" style="width:64px;height:64px">${p ? "📦" : "❓"}</div>`}
-        <div class="grow"><h3 style="margin:0">${p ? esc(p.name) : "Produto não encontrado"}</h3>
-        <div class="muted small">Código ${esc(code)}${p ? " · encontrado em: " + esc(p.source) : ""}</div></div></div>
-      ${p ? "" : `<p class="dica" style="margin-top:12px">Esse código ainda não está nas bases públicas. Digite o nome uma vez: o app guarda no <b>catálogo da família</b> e, da próxima vez, qualquer um de vocês que ler esse código já vê o produto.</p>`}
-      ${inStock ? `<p class="dica" style="margin-top:12px">Já está no estoque: <b>${numStr(inStock.qty) || "0"} ${esc(inStock.unit || "un")}</b>.</p>` : ""}
-      <div style="display:grid;gap:10px;margin-top:16px">
-        ${inStock ? `<button class="btn primary block" data-d="in">📦 Dar entrada no estoque (+)</button><button class="btn danger block" data-d="out">📤 Dar baixa no estoque (−)</button>`
-                  : `<button class="btn ${defaultDest === "stock" ? "primary" : ""} block" data-d="stock">📦 Lançar no estoque (já tenho em casa)</button>`}
-        <button class="btn ${defaultDest === "list" && !inStock ? "primary" : ""} block" data-d="list">🛒 Pôr na lista de compras</button>
-      </div>
-      <div class="actions"><button class="btn ghost" data-d="again">Ler outro código</button><button class="btn ghost" data-d="x">Cancelar</button></div>`, (m, close) => {
-      m.querySelectorAll("[data-d]").forEach((b) => b.onclick = async () => {
-        const d = b.dataset.d; close();
-        if (d === "x") return;
-        if (d === "again") return scanAndChoose(defaultDest);
-        if (d === "in" || d === "out") return quickMoveModal(inStock, d === "in" ? 1 : -1);
-        if (d === "stock") return stockModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "", photo: p?.photo || "", unit: p?.unit || "un" });
-        const last = await lastPriceFor({ barcode: code, name: p?.name });
-        itemModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "", photo: p?.photo || "", price: last?.price || 0, store: last?.store || "", notes: p?.brand ? "Marca: " + p.brand : "" });
-      });
+    p = await lookupBarcode(code); closeWait();
+  }
+  const img = p?.photo || p?.image || photo;
+  openModal(`
+    <div class="row">${img ? `<img class="thumb" src="${esc(img)}" style="width:64px;height:64px">` : `<div class="thumb" style="width:64px;height:64px">${p ? "📦" : "❓"}</div>`}
+      <div class="grow"><h3 style="margin:0">${p ? esc(p.name) : "Produto não encontrado"}</h3>
+      <div class="muted small">${code ? "Código " + esc(code) : "Sem código de barras"}${p ? " · " + esc(p.source) : ""}</div></div></div>
+    ${p ? "" : `<p class="dica" style="margin-top:12px">${code ? "O código já ficou guardado. " : ""}Tire uma foto da frente da embalagem que a inteligência artificial identifica o nome, ou digite o nome você mesmo. O app guarda no <b>catálogo da família</b> para as próximas vezes.</p>
+      <button class="btn primary block" data-d="ai" style="margin-top:10px">🤖 Identificar pela foto da embalagem</button>`}
+    ${inStock ? `<p class="dica" style="margin-top:12px">Já está no estoque: <b>${numStr(inStock.qty) || "0"} ${esc(inStock.unit || "un")}</b>.</p>` : ""}
+    <div style="display:grid;gap:10px;margin-top:14px">
+      ${inStock ? `<button class="btn primary block" data-d="in">📦 Dar entrada no estoque (+)</button><button class="btn danger block" data-d="out">📤 Dar baixa no estoque (−)</button>`
+                : `<button class="btn ${defaultDest === "stock" && p ? "primary" : ""} block" data-d="stock">📦 Lançar no estoque (já tenho em casa)</button>`}
+      <button class="btn ${defaultDest === "list" && !inStock && p ? "primary" : ""} block" data-d="list">🛒 Pôr na lista de compras</button>
+    </div>
+    <div class="actions"><button class="btn ghost" data-d="again">Ler outro código</button><button class="btn ghost" data-d="x">Cancelar</button></div>`, (m, close) => {
+    m.querySelectorAll("[data-d]").forEach((b) => b.onclick = async () => {
+      const d = b.dataset.d; close();
+      if (d === "x") return;
+      if (d === "again") return scanAndChoose(defaultDest);
+      if (d === "ai") {
+        const r = await photoIdentify();
+        if (!r) return showProductChoice(code, null, photo, defaultDest);
+        return showProductChoice(code || r.code, r.product, r.photo || photo, defaultDest);
+      }
+      if (d === "in" || d === "out") return quickMoveModal(inStock, d === "in" ? 1 : -1);
+      const base = { barcode: code, name: p?.name || "", imageUrl: p?.image || "", photo: p?.photo || (p?.image ? "" : photo || ""), unit: p?.unit || "un" };
+      if (p?.name && code) catalogSave(base);
+      if (d === "stock") return stockModal(null, base);
+      const last = await lastPriceFor({ barcode: code, name: p?.name });
+      itemModal(null, { ...base, price: last?.price || 0, store: last?.store || "", notes: p?.brand ? "Marca: " + p.brand : "" });
     });
   });
 }
