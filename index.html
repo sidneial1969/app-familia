@@ -333,6 +333,7 @@
       <div class="head-chips hidden" id="stockChips" data-for="estoque"></div>
       <div class="head-spacer hidden" id="headSpacer"></div>
       <div class="top-btns"><button class="round-btn hidden" id="btnNotif" title="Ativar lembretes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+      <a class="round-btn" id="btnHelp" href="tutorial.html" title="Como usar o app (tutorial)" style="text-decoration:none;font-weight:800;font-size:17px;color:inherit">?</a>
       <button class="round-btn" id="btnTheme" title="Tema"></button></div>
     </div>
   </header>
@@ -425,6 +426,10 @@
         <label class="f" style="margin-top:16px">Aparência</label>
         <div class="seg" id="themeSeg"></div>
       </div>
+      <a class="card" href="tutorial.html" style="display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit">
+        <div style="font-size:30px">📖</div>
+        <div class="grow"><b>Como usar o App Família</b><div class="muted small">Tutorial com as telas: Agenda, Compras, Estoque, Família e iPhone.</div></div>
+        <span class="btn small primary">Abrir</span></a>
       <div data-instalar></div>
       <div class="card">
         <b>Link do app</b>
@@ -491,10 +496,14 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.12.1";
-const APP_BUILD = "03/12/2026 12:20";
+const APP_VERSION = "1.13.0";
+const APP_BUILD = "03/12/2026 12:40";
 const CHANGELOG = [
-  { v: "1.12.1", d: APP_BUILD, items: [
+  { v: "1.13.0", d: APP_BUILD, items: [
+    "📖 Tutorial com prints das telas, módulo por módulo (Agenda, Compras, Estoque, Família, iPhone/Google e Administrador)",
+    "Acesso pelo botão ? no topo e pelo cartão \"Como usar o App Família\" na aba Família",
+  ] },
+  { v: "1.12.1", d: "03/12/2026 12:20", items: [
     "Cores na agenda: 🟢 cumprido, 🟡 adiado, 🔴 não cumprido (bolinhas do calendário e barrinha do compromisso), com legenda",
     "No dia original de um compromisso adiado aparece \"↪️ adiado para…\"",
   ] },
@@ -2634,7 +2643,7 @@ function inviteModal(g) {
       <div><button class="btn primary small" id="invLink" style="margin-top:10px">🔗 Enviar link de convite</button></div></div>
     <p class="muted small" style="margin:14px 0 0">Ou convide pelo e-mail que a pessoa usa no app (o convite aparece na aba Família dela; com e-mail Yahoo/Hotmail ela precisa confirmar o e-mail antes):</p>
     <label class="f">E-mail</label><input type="email" id="invEmail" autocomplete="off">
-    <p class="muted small">Quem tiver o link pode entrar como editor. Se precisar, gere um novo link em Editar → "Trocar link de convite".</p>
+    <p class="muted small">Quem tiver o link pode entrar como editor. Se precisar, gere um novo link em ✏️ Nome e cor → "Trocar link de convite".</p>
     <div class="actions"><button class="btn ghost" id="invC">Cancelar</button><button class="btn" id="invOk">Convidar por e-mail</button></div>`, (m, close) => {
     m.querySelector("#invC").onclick = close;
     m.querySelector("#invLink").onclick = () => { close(); shareJoin(g); };
