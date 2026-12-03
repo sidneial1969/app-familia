@@ -478,10 +478,13 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.10.1";
-const APP_BUILD = "03/12/2026 08:35";
+const APP_VERSION = "1.10.2";
+const APP_BUILD = "03/12/2026 08:50";
 const CHANGELOG = [
-  { v: "1.10.1", d: APP_BUILD, items: [
+  { v: "1.10.2", d: APP_BUILD, items: [
+    "Correção: abrir de novo um link de convite já usado mostrava \"link não vale mais\"; agora avisa que a pessoa já participa do grupo",
+  ] },
+  { v: "1.10.1", d: "03/12/2026 08:35", items: [
     "Mandar link e Enviar convite abrem direto o WhatsApp com a mensagem pronta (no celular e no computador), com opção de WhatsApp Web, outros apps ou copiar",
   ] },
   { v: "1.10.0", d: "03/12/2026 08:25", items: [
@@ -2410,8 +2413,15 @@ async function processJoinLink() {
   if (!j || !S.user) return;
   sessionStorage.removeItem("af_join");
   const [gid, code] = j.split(".");
-  if (groupById(gid)) { toast("Você já participa deste grupo."); return; }
   const uid = S.user.uid;
+  // Já participa? (o link pode ter sido aberto mais de uma vez)
+  const alreadyIn = async () => {
+    try { const d = await getDoc(doc(db, "groups", gid)); return d.exists() && (d.data().memberIds || []).includes(uid) ? d.data() : null; }
+    catch { return null; }
+  };
+  const done = (g) => toast(`✅ Você já participa de "${g?.name || "este grupo"}". Veja na aba Família.`, 4500);
+  const before = await alreadyIn();
+  if (before) return done(before);
   try {
     await updateDoc(doc(db, "groups", gid), {
       memberIds: arrayUnion(uid), [`roles.${uid}`]: "editor", [`memberNames.${uid}`]: S.myName,
@@ -2420,6 +2430,8 @@ async function processJoinLink() {
     logAction("convite_aceito", "por link");
     toast("🎉 Pronto! Você entrou no grupo. Veja na aba Família.", 4500);
   } catch (e) {
+    const after = await alreadyIn();
+    if (after) return done(after);
     toast(e?.code === "permission-denied" ? "Este link de convite não vale mais. Peça um novo link." : errMsg(e), 5000);
   }
 }
