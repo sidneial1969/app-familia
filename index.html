@@ -498,10 +498,10 @@ import {
 // VERSÃO — atualize a cada publicação
 // =====================================================================
 const APP_VERSION = "1.14.0";
-const APP_BUILD = "03/12/2026 14:00";
+const APP_BUILD = "03/12/2026 14:20";
 const CHANGELOG = [
   { v: "1.14.0", d: APP_BUILD, items: [
-    "🧾 Ler cupom fiscal: pelo QR Code (nota oficial na Sefaz) ou pela foto do cupom (inteligência artificial)",
+    "🧾 Ler cupom fiscal pela foto (inteligência artificial lê itens e valores) ou pelo QR Code (onde a Sefaz permitir)",
     "Tela de conferência: marca os itens como comprados na lista com o preço pago, adiciona os que não estavam e dá entrada no estoque",
     "Preços do cupom vão para o Comparar preços; o app aprende os nomes do cupom (ex.: BANANA PRATA KG → Banana) e o nome da loja",
     "Aviso se o mesmo cupom já foi importado",
@@ -2044,6 +2044,7 @@ async function aiJson(prompt, dataUrl) {
   throw lastErr;
 }
 async function receiptFromPhoto(file) {
+  const qrP = decodeQrFromFile(file).catch(() => null);
   const img = await compressImage(file, 2400, 0.85, 3000000);
   const prompt = `Esta é a foto de um cupom fiscal de compra no Brasil (NFC-e / DANFE). Leia com cuidado TODOS os itens comprados.
 Responda SOMENTE com JSON neste formato:
@@ -2053,10 +2054,16 @@ Responda SOMENTE com JSON neste formato:
 Use ponto como separador decimal nos números (ex.: 1.205). Linhas "Desconto:" não são itens. Não invente itens; se não der para ler um valor, estime pelo total da linha.`;
   const j = await aiJson(prompt, img);
   logAction("cupom_foto_ia", `${j?.loja || "?"} · ${(j?.itens || []).length} itens`);
-  return { fonte: "foto", loja: j.loja || "", cnpj: j.cnpj || "", data: j.data || "", chave: String(j.chave || "").replace(/\D/g, "").length === 44 ? String(j.chave).replace(/\D/g, "") : "", desconto: Number(j.desconto) || 0, total: Number(j.total) || 0, itens: j.itens || [] };
+  const qr = await qrP;
+  const qrKey = ((qr || "").match(/p=(\d{44})/) || [])[1] || "";
+  const aiKey = String(j.chave || "").replace(/\D/g, "");
+  return { fonte: "foto", loja: j.loja || "", cnpj: j.cnpj || "", data: j.data || "", chave: qrKey || (aiKey.length === 44 ? aiKey : ""), desconto: Number(j.desconto) || 0, total: Number(j.total) || 0, itens: j.itens || [] };
 }
 async function receiptFromLink(link) {
-  const r = await fetch(NFCE_API + encodeURIComponent(link));
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
+  let r;
+  try { r = await fetch(NFCE_API + encodeURIComponent(link), { signal: ctl.signal }); }
+  catch { throw new Error("A Sefaz não respondeu."); } finally { clearTimeout(tm); }
   let j = null; try { j = await r.json(); } catch {}
   if (!r.ok || !j?.ok) throw new Error(j?.erro || "Não consegui ler a nota na Sefaz.");
   logAction("cupom_qr", `${j.loja} · ${j.itens.length} itens`);
@@ -2090,17 +2097,26 @@ function scanQr(onText) {
       .catch(() => { m.querySelector("#readerWrap").innerHTML = `<div class="banner" style="margin:0">Não consegui abrir a câmera. Use "Foto do QR Code" ou "Foto do cupom inteiro".</div>`; scanner = null; });
   });
 }
+function pickReceiptPhoto() {
+  return new Promise((resolve) => {
+    let inp = $("rcFile");
+    if (!inp) { inp = document.createElement("input"); inp.id = "rcFile"; inp.type = "file"; inp.accept = "image/*"; inp.style.display = "none"; document.body.appendChild(inp); }
+    inp.value = "";
+    inp.onchange = () => resolve(inp.files[0] || null);
+    inp.click();
+  });
+}
 function receiptStart() {
   const g = groupById(S.currentList);
   if (!g) return toast("Escolha uma lista primeiro.");
   if (!canEdit(g)) return toast("Você só pode ver esta lista.");
   openModal(`<h3>🧾 Ler cupom fiscal</h3>
     <p class="muted small" style="margin:0 0 14px">O app lê os itens e os valores do cupom, marca na lista de compras, guarda os preços e, se você quiser, dá entrada no estoque. Você confere tudo antes de salvar.</p>
-    <button class="btn primary block" id="rcQr" style="font-size:16px">📷 Ler o QR Code do cupom</button>
-    <div class="muted small" style="margin:6px 2px 12px">Mais preciso: busca a nota oficial na Sefaz.</div>
-    <button class="btn block" id="rcQrPhoto">🖼️ Foto do QR Code</button>
-    <button class="btn block" id="rcAi" style="margin-top:8px">🤖 Foto do cupom inteiro (inteligência artificial)</button>
-    <div class="muted small" style="margin:6px 2px 0">Para cupom sem QR Code ou quando a Sefaz não responder. Tire a foto de cima, com o cupom esticado e bem iluminado.</div>
+    <button class="btn primary block" id="rcAi" style="font-size:16px">📸 Foto do cupom</button>
+    <div class="muted small" style="margin:6px 2px 14px">A inteligência artificial lê os itens e valores. Tire a foto de cima, com o cupom esticado, inteiro e bem iluminado (cupom longo: pode dobrar a parte de baixo, depois do total). Também dá para escolher uma foto da galeria ou do WhatsApp.</div>
+    <button class="btn block" id="rcQr">🔳 Ler o QR Code (consulta na Sefaz)</button>
+    <div class="muted small" style="margin:6px 2px 0">Busca a nota oficial. A Sefaz de alguns estados (como MT) não aceita essa consulta automática; se não der, o app pede a foto.</div>
+    <button class="btn ghost small" id="rcQrPhoto" style="margin-top:6px">🖼️ Foto só do QR Code</button>
     <label class="f">Ou cole o link do QR Code</label>
     <div class="row" style="gap:8px"><input type="url" id="rcLink" placeholder="https://www.sefaz…" class="grow"><button class="btn" id="rcLinkOk">OK</button></div>
     <div class="actions"><button class="btn ghost" id="rcC">Cancelar</button></div>`, (m, close) => {
@@ -2114,14 +2130,14 @@ function receiptStart() {
       }
     };
     const fromAi = async () => {
-      const file = await takePhoto(); if (!file) return;
+      const file = await pickReceiptPhoto(); if (!file) return;
       const w = openModal(`<div class="empty"><div class="big">🤖</div>Lendo o cupom… pode levar uns 20 segundos.</div>`);
       try { const r = await receiptFromPhoto(file); w(); if (!(r.itens || []).length) return toast("Não consegui ler os itens. Tente uma foto mais nítida.", 5000); receiptReview(r); }
       catch (e) { w(); toast(aiErrMsg(e), 6000); }
     };
     m.querySelector("#rcQr").onclick = () => { close(); scanQr(fromLink); };
     m.querySelector("#rcQrPhoto").onclick = async () => {
-      const file = await takePhoto(); if (!file) return;
+      const file = await pickReceiptPhoto(); if (!file) return;
       close();
       const w = openModal(`<div class="empty"><div class="big">🔎</div>Procurando o QR Code na foto…</div>`);
       const t = await decodeQrFromFile(file); w();
@@ -2131,7 +2147,7 @@ function receiptStart() {
         try { const r = await receiptFromPhoto(file); w2(); receiptReview(r); } catch (e) { w2(); toast(aiErrMsg(e), 6000); }
       }
     };
-    m.querySelector("#rcAi").onclick = () => { close(); fromAi(); };
+    m.querySelector("#rcAi").onclick = () => { fromAi(); close(); };
     m.querySelector("#rcLinkOk").onclick = () => { const v = m.querySelector("#rcLink").value.trim(); if (!/^https?:\/\//i.test(v)) return toast("Cole o link completo do QR Code (começa com http)."); close(); fromLink(v); };
   });
 }
