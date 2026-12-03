@@ -340,7 +340,7 @@
       <div id="dayEvents"></div>
       <div class="section-title">Próximos 30 dias</div>
       <div id="upcoming"></div>
-      <button class="btn block" id="btnExport" style="margin-top:6px">📤 Exportar para Google Agenda / iPhone</button>
+      <div class="grid2" style="margin-top:6px"><button class="btn" id="btnSync">🔄 Sincronizar</button><button class="btn" id="btnExport">📤 Exportar</button></div>
     </div>
 
     <!-- COMPRAS -->
@@ -471,15 +471,20 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.6.2";
-const APP_BUILD = "02/12/2026 23:58";
+const APP_VERSION = "1.7.0";
+const APP_BUILD = "03/12/2026 00:07";
 const CHANGELOG = [
-  { v: "1.6.2", d: APP_BUILD, items: ["Aviso corrigido na exportação: é uma cópia avulsa (não apaga excluídos e pode duplicar se exportar de novo)"] },
+  { v: "1.7.0", d: APP_BUILD, items: [
+    "Sincronização automática da agenda com o iPhone e o Google Agenda (assinatura de calendário)",
+    "O que for criado, alterado ou excluído no app aparece sozinho no iPhone e no Google",
+    "Cada calendário tem seu endereço secreto; o dono ativa ou desativa na aba Família ou em Agenda → Sincronizar",
+  ] },
+  { v: "1.6.2", d: "02/12/2026 23:58", items: ["Aviso corrigido na exportação: é uma cópia avulsa (não apaga excluídos e pode duplicar se exportar de novo)"] },
   { v: "1.6.1", d: "02/12/2026 23:56", items: ["iPhone: a exportação abre direto o convite do Calendário (\"Adicionar todos\"), com instruções passo a passo"] },
   { v: "1.6.0", d: "02/12/2026 23:53", items: [
-    "Exportar agenda: envia vários eventos de uma vez para o📱 Calendário do iPhone ou para o Google Agenda, com lembretes",
+    "Exportar agenda: envia vários eventos de uma vez para o Calendário do iPhone ou para o Google Agenda, com lembretes",
     "Escolha quais calendários e o período (de hoje em diante, 3 meses, 12 meses ou tudo)",
-    "Cada evento também tem os botões Google Agenda e📱 Calendário do iPhone",
+    "Cada evento também tem os botões Google Agenda e Calendário do iPhone",
   ] },
   { v: "1.5.1", d: "02/12/2026 23:51", items: [
     "Cabeçalho fixo no topo: não rola mais junto com a tela",
@@ -568,7 +573,7 @@ const ACTION_LABEL = {
   acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
   item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
   estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
-  ia_foto: "identificou produto pela foto", agenda_exportada: "exportou a agenda", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
+  ia_foto: "identificou produto pela foto", sync_ativada: "ativou a sincronização da agenda", agenda_exportada: "exportou a agenda", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
 };
 
 // ---------- Ícones ----------
@@ -890,6 +895,7 @@ function createGroup(type, name, color) {
   });
 }
 function onGroupsChanged() {
+  setTimeout(refreshFeedsOnce, 0);
   subscribeEvents(); subscribeUpcoming();
   const ls = lists();
   if (!ls.find((l) => l.id === S.currentList)) S.currentList = ls[0]?.id || null;
@@ -1011,6 +1017,7 @@ $("nextM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.g
 $("todayBtn").onclick = () => { const t = new Date(); S.month = new Date(t.getFullYear(), t.getMonth(), 1); S.selDay = ymd(t); subscribeEvents(); renderAgenda(); };
 $("addDayBtn").onclick = () => eventModal(null);
 $("btnExport").onclick = () => exportModal();
+$("btnSync").onclick = () => syncPicker();
 
 function eventModal(ev) {
   const editable = calendars().filter(canEdit);
@@ -1064,11 +1071,11 @@ function eventModal(ev) {
       if (!d.allDay && !d.start) { toast("Informe a hora de início."); return; }
       b.target.disabled = true;
       try {
-        if (ev) { await updateDoc(doc(db, "groups", ev.calId, "events", ev.id), { ...d, updatedAt: serverTimestamp() }); logAction("evento_editado", d.title); }
+        if (ev) { await updateDoc(doc(db, "groups", ev.calId, "events", ev.id), { ...d, updatedAt: serverTimestamp() }); logAction("evento_editado", d.title); scheduleFeed(ev.calId); }
         else {
           const calId = m.querySelector("#evCal").value;
           await addDoc(collection(db, "groups", calId, "events"), { ...d, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
-          logAction("evento_criado", d.title);
+          logAction("evento_criado", d.title); scheduleFeed(calId);
         }
         S.selDay = d.date;
         const dd = parseYmd(d.date);
@@ -1079,7 +1086,7 @@ function eventModal(ev) {
     };
     if (ev) m.querySelector("#evDel").onclick = async () => {
       if (!(await confirmBox(`Excluir "${ev.title}"?`, "Excluir"))) return;
-      try { await deleteDoc(doc(db, "groups", ev.calId, "events", ev.id)); logAction("evento_excluido", ev.title); close(); } catch (e) { toast(errMsg(e)); }
+      try { await deleteDoc(doc(db, "groups", ev.calId, "events", ev.id)); logAction("evento_excluido", ev.title); scheduleFeed(ev.calId); close(); } catch (e) { toast(errMsg(e)); }
     };
   });
 }
@@ -1107,7 +1114,7 @@ function buildIcs(events, calName) {
   const now = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//App Familia//PT-BR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
   if (calName) L.push(`X-WR-CALNAME:${escI(calName)}`);
-  L.push(`X-WR-TIMEZONE:${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
+  L.push(`X-WR-TIMEZONE:${Intl.DateTimeFormat().resolvedOptions().timeZone}`, "REFRESH-INTERVAL;VALUE=DURATION:PT30M", "X-PUBLISHED-TTL:PT30M");
   for (const e of events) {
     const d = evDates(e);
     L.push("BEGIN:VEVENT", `UID:${e.id}@app-familia-sda`, `DTSTAMP:${now}`,
@@ -1140,12 +1147,111 @@ function downloadBlob(blob, filename) {
 function downloadIcs(e) {
   saveIcs(buildIcs([e]), (e.title || "evento").replace(/[^\wÀ-ú\- ]+/g, "").trim() + ".ics");
 }
+// ---------- Sincronização automática (assinatura de calendário) ----------
+const FEED_BASE = "app-familia-agenda.sidnei-denise.workers.dev/c/";
+const feedHttps = (t) => "https://" + FEED_BASE + t + ".ics";
+const feedWebcal = (t) => "webcal://" + FEED_BASE + t + ".ics";
+const feedGoogle = (t) => "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(feedWebcal(t));
+function randomToken() {
+  const b = new Uint8Array(24); crypto.getRandomValues(b);
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function regenerateFeed(calId) {
+  const g = groupById(calId);
+  if (!g?.feedToken) return;
+  const since = ymd(addDays(new Date(), -120));
+  const snap = await getDocs(query(collection(db, "groups", calId, "events"), where("date", ">=", since)));
+  const evs = snap.docs.map((d) => ({ id: d.id, ...d.data(), calName: g.name })).sort(evSort);
+  await setDoc(doc(db, "feeds", g.feedToken), { gid: calId, name: g.name, ics: buildIcs(evs, g.name), n: evs.length, updatedAt: serverTimestamp(), byName: S.myName });
+}
+const feedTimers = {};
+function scheduleFeed(calId) {
+  if (!groupById(calId)?.feedToken) return;
+  clearTimeout(feedTimers[calId]);
+  feedTimers[calId] = setTimeout(() => regenerateFeed(calId).catch((e) => console.warn("feed", e)), 1500);
+}
+let feedsRefreshed = false;
+function refreshFeedsOnce() {
+  if (feedsRefreshed) return;
+  const cals = calendars().filter((c) => c.feedToken && !c._pending && canEdit(c));
+  if (!cals.length) return;
+  feedsRefreshed = true;
+  cals.forEach((c, i) => setTimeout(() => regenerateFeed(c.id).catch(() => {}), 2000 + i * 800));
+}
+async function enableSync(g) {
+  try {
+    const token = randomToken();
+    await updateDoc(doc(db, "groups", g.id), { feedToken: token });
+    g.feedToken = token;
+    await regenerateFeed(g.id);
+    logAction("sync_ativada", g.name);
+    toast("Sincronização ativada! Agora assine no iPhone ou no Google.", 3500);
+    syncModal({ ...(groupById(g.id) || g), feedToken: token });
+  } catch (e) { toast(errMsg(e)); }
+}
+async function disableSync(g) {
+  if (!(await confirmBox(`Desativar a sincronização de "${g.name}"? O iPhone e o Google deixam de receber atualizações.`, "Desativar"))) return;
+  try {
+    await deleteDoc(doc(db, "feeds", g.feedToken)).catch(() => {});
+    await updateDoc(doc(db, "groups", g.id), { feedToken: deleteField() });
+    toast("Sincronização desativada.");
+  } catch (e) { toast(errMsg(e)); }
+}
+function syncModal(g) {
+  const owner = myRole(g) === "owner";
+  if (!g.feedToken) {
+    return openModal(`<h3>🔄 Sincronizar "${esc(g.name)}"</h3>
+      <p>O iPhone e o Google Agenda passam a <b>espelhar</b> este calendário: o que for criado, alterado ou excluído no App Família aparece lá sozinho.</p>
+      <ul class="small" style="color:var(--ink2);padding-left:18px;line-height:1.6">
+        <li>iPhone atualiza a cada 15 min a 1 hora (você escolhe nos Ajustes).</li>
+        <li>Google Agenda atualiza algumas vezes por dia (o Google decide).</li>
+        <li>Lá fica só para ver; para mudar, use o App Família.</li>
+      </ul>
+      ${owner ? "" : `<p class="dica">Só o dono do calendário pode ativar. Peça para ${esc(g.memberNames?.[g.ownerId] || "o dono")} ativar.</p>`}
+      <div class="actions"><button class="btn ghost" id="syC">Fechar</button>${owner ? `<button class="btn primary" id="syOn">Ativar sincronização</button>` : ""}</div>`, (m, close) => {
+      m.querySelector("#syC").onclick = close;
+      if (owner) m.querySelector("#syOn").onclick = () => { close(); enableSync(g); };
+    });
+  }
+  openModal(`<h3>🔄 "${esc(g.name)}" sincronizado</h3>
+    <p class="muted small" style="margin:0">Assine uma vez em cada aparelho ou conta. Depois é automático.</p>
+    <div style="display:grid;gap:10px;margin-top:16px">
+      <a class="btn primary block" href="${esc(feedWebcal(g.feedToken))}">📱 Assinar no iPhone / iPad / Mac</a>
+      <a class="btn block" href="${esc(feedGoogle(g.feedToken))}" target="_blank" rel="noopener">📅 Assinar no Google Agenda</a>
+    </div>
+    <div class="dica" style="margin-top:14px">
+      <b>iPhone:</b> toque no botão acima → <b>Assinar</b> → (opcional) mude a cor → <b>Adicionar</b>. Para atualizar mais rápido: Ajustes → Apps → Calendário → Contas → Buscar Novos Dados → <b>A cada 15 minutos</b>.<br><br>
+      <b>Google Agenda:</b> o botão abre o Google com a agenda pronta → <b>Adicionar</b>. Se não abrir, no computador: Google Agenda → <b>Outras agendas +</b> → <b>Do URL</b> → cole o endereço abaixo.<br><br>
+      <b>Se você já importou estes eventos antes</b> pelo botão Exportar, apague a cópia antiga para não ver tudo em dobro.
+    </div>
+    <label class="f">Endereço da agenda (secreto, não divulgue)</label>
+    <div class="linkbox"><code>${esc(feedHttps(g.feedToken))}</code><button class="btn small" id="syCopy">Copiar</button></div>
+    <div class="actions">${owner ? `<button class="btn danger" id="syOff" style="margin-right:auto">Desativar</button>` : ""}<button class="btn ghost" id="syC">Fechar</button></div>`, (m, close) => {
+    m.querySelector("#syC").onclick = close;
+    m.querySelector("#syCopy").onclick = async () => { try { await navigator.clipboard.writeText(feedHttps(g.feedToken)); toast("Endereço copiado!"); } catch { toast(feedHttps(g.feedToken), 6000); } };
+    if (owner) m.querySelector("#syOff").onclick = () => { close(); disableSync(g); };
+  });
+}
+function syncPicker() {
+  const cals = calendars();
+  if (!cals.length) return toast("Nenhum calendário.");
+  if (cals.length === 1) return syncModal(cals[0]);
+  openModal(`<h3>🔄 Sincronizar com iPhone / Google</h3><p class="muted small" style="margin:0">Escolha o calendário. Cada um vira uma agenda separada lá.</p>
+    <div style="display:grid;gap:8px;margin-top:14px">${cals.map((c) => `<button class="btn block" data-sy="${c.id}" style="justify-content:flex-start"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)} <span class="grow"></span>${c.feedToken ? '<span class="pill ok">sincronizado</span>' : '<span class="pill">desligado</span>'}</button>`).join("")}</div>
+    <div class="actions"><button class="btn ghost" id="spC">Fechar</button></div>`, (m, close) => {
+    m.querySelector("#spC").onclick = close;
+    m.querySelectorAll("[data-sy]").forEach((b) => b.onclick = () => { close(); syncModal(groupById(b.dataset.sy)); });
+  });
+}
+
 function exportModal() {
   const cals = calendars();
   if (!cals.length) return toast("Nenhum calendário para exportar.");
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   openModal(`<h3>📤 Exportar agenda</h3>
-    <p class="muted small" style="margin:0">Copia os eventos para o Google Agenda ou para o📱 Calendário do iPhone, com os lembretes.</p>
+    <div class="dica" style="margin:4px 0 6px"><b>Recomendado:</b> a <b>sincronização automática</b> mantém o iPhone e o Google sempre iguais ao app (inclui alterações e exclusões).
+      <div><button class="btn small primary" id="xSync" style="margin-top:8px">🔄 Sincronização automática</button></div></div>
+    <p class="muted small" style="margin:10px 0 0">Ou faça uma cópia avulsa agora:</p>
     <label class="f">Calendários</label>
     <div>${cals.map((c) => `<label class="row" style="padding:6px 0;gap:10px"><input type="checkbox" data-xc="${c.id}" ${S.hiddenCals.has(c.id) ? "" : "checked"} style="width:20px;height:20px"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</label>`).join("")}</div>
     <label class="f">Período</label>
@@ -1166,6 +1272,7 @@ function exportModal() {
     <p class="muted small"><b>Atenção:</b> é uma cópia avulsa. Alterações e exclusões feitas depois no App Família <b>não</b> passam para lá, e exportar de novo os mesmos eventos pode <b>duplicá-los</b>. Para mandar só os novos, escolha um período que comece depois da última exportação.</p>
     <div class="actions"><button class="btn ghost" id="xClose">Fechar</button></div>`, (m, close) => {
     m.querySelector("#xClose").onclick = close;
+    m.querySelector("#xSync").onclick = () => { close(); syncPicker(); };
     const collect = async () => {
       const ids = [...m.querySelectorAll("[data-xc]:checked")].map((i) => i.dataset.xc);
       if (!ids.length) { toast("Escolha pelo menos um calendário."); return null; }
@@ -2000,6 +2107,7 @@ function groupCard(g) {
     </div>
     <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
       ${owner ? `<button class="btn small primary" data-invite="${g.id}">+ Convidar</button><button class="btn small" data-edit="${g.id}">Editar</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
+      ${g.type === "calendar" ? `<button class="btn small ${g.feedToken ? "" : "ghost"}" data-sync="${g.id}">${g.feedToken ? "🔄 Sincronizado" : "🔄 Sincronizar"}</button>` : ""}
     </div></div>`;
 }
 function renderFamilia() {
@@ -2017,6 +2125,7 @@ function renderFamilia() {
   root.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => acceptInvite(b.dataset.acc));
   root.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => declineInvite(b.dataset.dec));
   root.querySelectorAll("[data-invite]").forEach((b) => b.onclick = () => inviteModal(groupById(b.dataset.invite)));
+  root.querySelectorAll("[data-sync]").forEach((b) => b.onclick = () => syncModal(groupById(b.dataset.sync)));
   root.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => groupModal(groupById(b.dataset.edit)));
   root.querySelectorAll("[data-leave]").forEach((b) => b.onclick = async () => {
     const g = groupById(b.dataset.leave);

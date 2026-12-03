@@ -60,6 +60,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Agenda sincronizada (assinatura no iPhone/Google): leitura só por quem tem o código secreto
+    match /feeds/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if active()
+        && request.resource.data.gid is string
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.get('feedToken', '') == token
+        && request.resource.data.ics is string
+        && request.resource.data.ics.size() < 900000;
+      allow delete: if active()
+        && get(/databases/$(database)/documents/groups/$(resource.data.gid)).data.ownerId == request.auth.uid;
+    }
+
     // Contagens do painel do administrador
     match /{path=**}/events/{id} { allow read: if isAdmin(); }
     match /{path=**}/items/{id} { allow read: if isAdmin(); }
