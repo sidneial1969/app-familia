@@ -261,6 +261,11 @@
   #reader video { width: 100% !important; display: block; object-fit: cover; }
   .toast { position: fixed; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(150px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 14px; z-index: 50; font-size: 14px; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.2); animation: up .2s; }
   .banner { background: var(--warn-soft); color: var(--ink2); border-radius: 14px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; }
+  .inv-banner { background: var(--soft); color: var(--ink); border: 2px solid var(--brand); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .inv-banner .row { gap: 8px; flex-wrap: wrap; }
+  .grp-sum { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .member .sub { display: block; font-size: 12px; color: var(--muted); white-space: normal; margin-top: 2px; }
+  .member.pending { align-items: flex-start; }
   .changelog h4 { margin: 14px 0 2px; font-size: 15px; }
   .changelog ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink2); }
 </style>
@@ -321,9 +326,11 @@
 
   <main>
     <div id="verifyBanner" class="banner hidden">
-      📧 Confirme seu e-mail pelo link que enviamos (veja também o Spam) para ver convites por e-mail. <b>Ou peça para quem te convidou mandar o link de convite pelo WhatsApp.</b>
+      📧 Seu e-mail ainda não foi confirmado, por isso os convites por e-mail <b>não aparecem</b> para você. Confirme pelo link que enviamos (veja também o Spam) <b>ou peça para quem te convidou mandar o link de convite pelo WhatsApp</b> — com o link você entra no grupo na hora.
       <div class="row" style="margin-top:8px"><button class="btn small" id="btnResend">Reenviar link</button><button class="btn small ghost" id="btnReloadUser">Já confirmei</button></div>
     </div>
+
+    <div id="inviteBanner"></div>
 
     <!-- AGENDA -->
     <div id="tab-agenda">
@@ -471,10 +478,16 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.9.0";
-const APP_BUILD = "03/12/2026 07:36";
+const APP_VERSION = "1.10.0";
+const APP_BUILD = "03/12/2026 08:25";
 const CHANGELOG = [
-  { v: "1.9.0", d: APP_BUILD, items: [
+  { v: "1.10.0", d: APP_BUILD, items: [
+    "Aba Família mostra claramente quem participa (✅) e quem tem convite pendente (⏳), com a data do convite",
+    "Para o administrador: mostra se a pessoa convidada já usa o app e o último acesso",
+    "Botão \"Mandar link\" direto no convite pendente",
+    "Quem recebe um convite vê um aviso no topo de todas as telas, com botão para aceitar",
+  ] },
+  { v: "1.9.0", d: "03/12/2026 07:36", items: [
     "Link de convite: manda pelo WhatsApp, a pessoa toca, entra com a conta dela e já participa, sem precisar confirmar e-mail",
     "Convite por e-mail agora também leva o link na mensagem",
     "Dono pode trocar o link de convite (o antigo deixa de valer)",
@@ -838,7 +851,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const snap = await getDoc(meRef);
     if (snap.exists() && snap.data().blocked) { showScreen("blocked"); return; }
-    const base = { name: S.myName, email: S.myEmail, photo: user.photoURL || "", provider: user.providerData[0]?.providerId || "", lastSeen: serverTimestamp(), lastDevice: deviceName(), appVersion: APP_VERSION, accessCount: increment(1) };
+    const base = { name: S.myName, email: S.myEmail, photo: user.photoURL || "", provider: user.providerData[0]?.providerId || "", lastSeen: serverTimestamp(), lastDevice: deviceName(), appVersion: APP_VERSION, emailVerified: !!user.emailVerified, accessCount: increment(1) };
     if (!snap.exists()) await setDoc(meRef, { ...base, createdAt: serverTimestamp() });
     else await updateDoc(meRef, base);
   } catch (e) { console.warn(e); }
@@ -2272,25 +2285,66 @@ async function showProductChoice(code, aiProduct, photo, defaultDest) {
 // =====================================================================
 // FAMÍLIA
 // =====================================================================
+const inviteKey = (em) => String(em).toLowerCase().replace(/[^a-z0-9]/g, "_");
+// Pessoas que já usam o app (só o administrador consegue ver)
+const KU = { list: null, loading: false };
+async function loadKnownUsers() {
+  if (!S.isAdmin || KU.loading || KU.list) return;
+  KU.loading = true;
+  try { KU.list = (await getDocs(collection(db, "users"))).docs.map((d) => ({ uid: d.id, ...d.data() })); renderFamilia(); }
+  catch (e) { console.warn(e); } finally { KU.loading = false; }
+}
+const knownUser = (em) => (KU.list || (A.loaded ? A.users : [])).find((u) => (u.email || "").toLowerCase() === em);
+function pendingRow(g, em, owner) {
+  const sent = g.inviteSent?.[inviteKey(em)];
+  const since = sent ? ` desde ${new Date(sent).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : "";
+  const ku = S.isAdmin ? knownUser(em) : null;
+  let sub = "";
+  if (ku) sub = `Já usa o app (último acesso ${ago(tsDate(ku.lastSeen))}), mas <b>ainda não entrou neste grupo</b>.` +
+    (ku.emailVerified ? " O convite deve aparecer para ela ao abrir o app." : " O e-mail dela não está confirmado, então ela <b>não vê o convite</b>: toque em “Mandar link”.");
+  else if (S.isAdmin && (KU.list || A.loaded)) sub = "Ainda não criou conta no app. Mande o link: ela cria a conta e já entra no grupo.";
+  else sub = "Ainda não aceitou. Se ela não vir o convite, toque em “Mandar link”.";
+  return `<div class="member pending"><div class="avatar sm" style="background:var(--warn-soft);color:var(--warn)">⏳</div>
+    <span class="grow" style="min-width:0"><span class="ellipsis" style="display:block">${esc(ku?.name || em)}</span>
+      <span class="sub">${ku ? esc(em) + " · " : ""}<span class="pill warn">convite pendente${since}</span></span><span class="sub">${sub}</span></span>
+    ${owner ? `<div style="display:flex;flex-direction:column;gap:4px"><button class="btn small primary" data-joinlink="${g.id}">🔗 Mandar link</button><button class="btn small ghost" data-uninv="${g.id}/${esc(em)}">Cancelar</button></div>` : ""}</div>`;
+}
 function groupCard(g) {
   const role = myRole(g), owner = role === "owner";
   const members = (g.memberIds || []).map((uid) => ({ uid, name: g.memberNames?.[uid] || "Sem nome", role: g.roles?.[uid] }));
+  const pend = g.inviteEmails || [];
+  const sum = `✅ ${members.length} participa${members.length > 1 ? "m" : ""}` + (pend.length ? ` · ⏳ ${pend.length} convite${pend.length > 1 ? "s" : ""} pendente${pend.length > 1 ? "s" : ""}` : "") +
+    (members.length === 1 && !pend.length && owner ? " · só você por enquanto" : "");
   return `<div class="card">
     <div class="row"><span class="dot" style="background:${esc(g.color)};width:14px;height:14px"></span><b class="grow ellipsis" style="font-size:16px">${esc(g.name)}</b>
       <div class="avatars">${members.slice(0, 4).map((mb) => avatarHtml(mb.name, "", "sm")).join("")}</div></div>
-    <div style="margin-top:10px">${members.map((mb) => `<div class="member">${avatarHtml(mb.name, "", "sm")}<span class="grow ellipsis">${esc(mb.name)}${mb.uid === S.user.uid ? " <span class='muted'>(você)</span>" : ""}</span>
+    <div class="grp-sum">${sum}</div>
+    <div style="margin-top:10px">${members.map((mb) => `<div class="member">${avatarHtml(mb.name, "", "sm")}<span class="grow ellipsis">${esc(mb.name)}${mb.uid === S.user.uid ? " <span class='muted'>(você)</span>" : ""} <span class="pill ok">✅ participa</span></span>
       ${owner && mb.uid !== S.user.uid ? `<select data-role="${g.id}/${mb.uid}" style="width:auto;padding:5px 8px;font-size:13px"><option value="editor" ${mb.role === "editor" ? "selected" : ""}>editor</option><option value="viewer" ${mb.role === "viewer" ? "selected" : ""}>leitor</option></select>
         <button class="btn small danger" data-kick="${g.id}/${mb.uid}">Remover</button>` : `<span class="pill ${mb.role === "owner" ? "brand" : ""}">${ROLE_LABEL[mb.role] || ""}</span>`}</div>`).join("")}
-      ${(g.inviteEmails || []).map((em) => `<div class="member muted"><div class="avatar sm" style="background:var(--bg2);color:var(--muted)">✉</div><span class="grow ellipsis">${esc(em)} · convidado</span>${owner ? `<button class="btn small ghost" data-uninv="${g.id}/${esc(em)}">Cancelar</button>` : ""}</div>`).join("")}
+      ${pend.map((em) => pendingRow(g, em, owner)).join("")}
     </div>
     <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
       ${owner ? `<button class="btn small primary" data-invite="${g.id}">+ Convidar</button><button class="btn small" data-edit="${g.id}">Editar</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
       ${g.type === "calendar" ? `<button class="btn small ${g.feedToken ? "" : "ghost"}" data-sync="${g.id}">${g.feedToken ? "🔄 Sincronizado" : "🔄 Sincronizar"}</button>` : ""}
     </div></div>`;
 }
+function renderInviteBanner() {
+  const inv = S.invites || [];
+  const el = $("inviteBanner"); if (!el) return;
+  if (!inv.length) { el.innerHTML = ""; return; }
+  const who = [...new Set(inv.map((g) => g.memberNames?.[g.ownerId] || "Alguém"))].join(" e ");
+  const names = inv.map((g) => `<b>${esc(g.name)}</b> <span class="muted small">(${g.type === "calendar" ? "agenda" : "compras e estoque"})</span>`).join(", ");
+  el.innerHTML = `<div class="inv-banner"><div style="font-size:15px">💌 <b>${esc(who)}</b> convidou você para: ${names}</div>
+    <div class="row" style="margin-top:10px"><button class="btn primary small" id="invAccAll">Aceitar ${inv.length > 1 ? "todos" : ""}</button><button class="btn ghost small" id="invSee">Ver convites</button></div></div>`;
+  $("invAccAll").onclick = async () => { for (const g of [...inv]) await acceptInvite(g.id); };
+  $("invSee").onclick = () => setTab("familia");
+}
 function renderFamilia() {
   const inv = S.invites;
   $("invBadge").textContent = inv.length; $("invBadge").classList.toggle("hidden", !inv.length);
+  renderInviteBanner();
+  if (S.isAdmin && !KU.list && !A.loaded) loadKnownUsers();
   $("invitesArea").innerHTML = inv.length ? `<div class="section-title">Convites para você</div>` + inv.map((g) => `
     <div class="card" style="border:2px solid var(--brand)">
       <div class="row"><div style="font-size:26px">💌</div><div class="grow"><b>${esc(g.name)}</b> <span class="muted small">(${g.type === "calendar" ? "calendário" : "lista e estoque"})</span>
@@ -2303,6 +2357,7 @@ function renderFamilia() {
   root.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => acceptInvite(b.dataset.acc));
   root.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => declineInvite(b.dataset.dec));
   root.querySelectorAll("[data-invite]").forEach((b) => b.onclick = () => inviteModal(groupById(b.dataset.invite)));
+  root.querySelectorAll("[data-joinlink]").forEach((b) => b.onclick = () => shareJoin(groupById(b.dataset.joinlink)));
   root.querySelectorAll("[data-sync]").forEach((b) => b.onclick = () => syncModal(groupById(b.dataset.sync)));
   root.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => groupModal(groupById(b.dataset.edit)));
   root.querySelectorAll("[data-leave]").forEach((b) => b.onclick = async () => {
@@ -2391,7 +2446,7 @@ function inviteModal(g) {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast("E-mail inválido."); return; }
       if (em === S.myEmail) { toast("Esse é o seu próprio e-mail."); return; }
       try {
-        await updateDoc(doc(db, "groups", g.id), { inviteEmails: arrayUnion(em) });
+        await updateDoc(doc(db, "groups", g.id), { inviteEmails: arrayUnion(em), [`inviteSent.${inviteKey(em)}`]: Date.now() });
         await ensureJoinCode(g);
         logAction("convite_enviado", `${em} → ${g.name}`);
         close();
