@@ -321,7 +321,7 @@
 
   <main>
     <div id="verifyBanner" class="banner hidden">
-      📧 Confirme seu e-mail pelo link que enviamos para poder aceitar convites.
+      📧 Confirme seu e-mail pelo link que enviamos (veja também o Spam) para ver convites por e-mail. <b>Ou peça para quem te convidou mandar o link de convite pelo WhatsApp.</b>
       <div class="row" style="margin-top:8px"><button class="btn small" id="btnResend">Reenviar link</button><button class="btn small ghost" id="btnReloadUser">Já confirmei</button></div>
     </div>
 
@@ -471,10 +471,15 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.8.0";
-const APP_BUILD = "03/12/2026 00:22";
+const APP_VERSION = "1.9.0";
+const APP_BUILD = "03/12/2026 07:36";
 const CHANGELOG = [
-  { v: "1.8.0", d: APP_BUILD, items: [
+  { v: "1.9.0", d: APP_BUILD, items: [
+    "Link de convite: manda pelo WhatsApp, a pessoa toca, entra com a conta dela e já participa, sem precisar confirmar e-mail",
+    "Convite por e-mail agora também leva o link na mensagem",
+    "Dono pode trocar o link de convite (o antigo deixa de valer)",
+  ] },
+  { v: "1.8.0", d: "03/12/2026 00:22", items: [
     "Compromissos que se repetem: todo dia, toda semana, todo mês (no dia escolhido), todo ano, ou a cada X dias/semanas/meses/anos",
     "Fim da repetição: nunca, em uma data ou depois de X vezes (ex.: parcelas de financiamento)",
     "Excluir só um dia, deste dia em diante ou todas as repetições",
@@ -810,6 +815,12 @@ function showScreen(name) {
   ["login", "blocked", "app"].forEach((s) => $(s).classList.toggle("hidden", s !== name));
 }
 
+// Link de convite: ?entrar=<grupo>.<código> (guarda até a pessoa entrar na conta)
+(() => {
+  const j = new URLSearchParams(location.search).get("entrar");
+  if (j && /^[A-Za-z0-9]{10,40}\.[A-Za-z0-9_-]{16,64}$/.test(j)) sessionStorage.setItem("af_join", j);
+  if (j) history.replaceState(null, "", location.pathname);
+})();
 onAuthStateChanged(auth, async (user) => {
   stopAll();
   S.user = user;
@@ -841,6 +852,7 @@ onAuthStateChanged(auth, async (user) => {
 
   showScreen("app");
   checkAdmin();
+  processJoinLink();
   startData();
 });
 
@@ -2326,23 +2338,66 @@ async function declineInvite(gid) {
   if (!(await confirmBox("Recusar este convite?", "Recusar"))) return;
   try { await updateDoc(doc(db, "groups", gid), { inviteEmails: arrayRemove(S.myEmail) }); } catch (e) { toast(errMsg(e)); }
 }
+// ---------- Convite por link (não depende de confirmar e-mail) ----------
+const joinLink = (g) => `${APP_URL}?entrar=${g.id}.${g.joinCode}`;
+async function ensureJoinCode(g) {
+  if (g.joinCode) return g.joinCode;
+  const code = randomToken();
+  await updateDoc(doc(db, "groups", g.id), { joinCode: code });
+  g.joinCode = code;
+  return code;
+}
+async function processJoinLink() {
+  const j = sessionStorage.getItem("af_join");
+  if (!j || !S.user) return;
+  sessionStorage.removeItem("af_join");
+  const [gid, code] = j.split(".");
+  if (groupById(gid)) { toast("Você já participa deste grupo."); return; }
+  const uid = S.user.uid;
+  try {
+    await updateDoc(doc(db, "groups", gid), {
+      memberIds: arrayUnion(uid), [`roles.${uid}`]: "editor", [`memberNames.${uid}`]: S.myName,
+      joinUsed: code, inviteEmails: arrayRemove(S.myEmail),
+    });
+    logAction("convite_aceito", "por link");
+    toast("🎉 Pronto! Você entrou no grupo. Veja na aba Família.", 4500);
+  } catch (e) {
+    toast(e?.code === "permission-denied" ? "Este link de convite não vale mais. Peça um novo link." : errMsg(e), 5000);
+  }
+}
+async function shareJoin(g) {
+  try {
+    await ensureJoinCode(g);
+    const link = joinLink(g);
+    const msg = `Oi! Te convidei para "${g.name}" no App Família. Toque no link, entre com sua conta (Google ou e-mail) e pronto:\n${link}`;
+    if (navigator.share) await navigator.share({ text: msg }).catch(() => {});
+    else window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+    try { await navigator.clipboard.writeText(msg); toast("Link de convite copiado. É só colar no WhatsApp.", 4000); } catch {}
+    logAction("convite_enviado", `link → ${g.name}`);
+  } catch (e) { toast(errMsg(e)); }
+}
 function inviteModal(g) {
   openModal(`<h3>Convidar para "${esc(g.name)}"</h3>
-    <p class="muted small">Digite o e-mail que a pessoa usa para entrar no app (de preferência a conta Google dela). Quando ela entrar, verá o convite na aba Família.</p>
+    <div class="dica" style="margin:6px 0 4px"><b>Mais fácil: link de convite.</b> Mande pelo WhatsApp. A pessoa toca no link, entra com a conta dela e já fica no grupo, sem precisar confirmar e-mail.
+      <div><button class="btn primary small" id="invLink" style="margin-top:10px">🔗 Enviar link de convite</button></div></div>
+    <p class="muted small" style="margin:14px 0 0">Ou convide pelo e-mail que a pessoa usa no app (o convite aparece na aba Família dela; com e-mail Yahoo/Hotmail ela precisa confirmar o e-mail antes):</p>
     <label class="f">E-mail</label><input type="email" id="invEmail" autocomplete="off">
-    <div class="actions"><button class="btn ghost" id="invC">Cancelar</button><button class="btn primary" id="invOk">Convidar</button></div>`, (m, close) => {
+    <p class="muted small">Quem tiver o link pode entrar como editor. Se precisar, gere um novo link em Editar → "Trocar link de convite".</p>
+    <div class="actions"><button class="btn ghost" id="invC">Cancelar</button><button class="btn" id="invOk">Convidar por e-mail</button></div>`, (m, close) => {
     m.querySelector("#invC").onclick = close;
+    m.querySelector("#invLink").onclick = () => { close(); shareJoin(g); };
     m.querySelector("#invOk").onclick = async () => {
       const em = m.querySelector("#invEmail").value.trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast("E-mail inválido."); return; }
       if (em === S.myEmail) { toast("Esse é o seu próprio e-mail."); return; }
       try {
         await updateDoc(doc(db, "groups", g.id), { inviteEmails: arrayUnion(em) });
+        await ensureJoinCode(g);
         logAction("convite_enviado", `${em} → ${g.name}`);
         close();
-        const msg = `Oi! Te convidei para "${g.name}" no App Família. Entre por aqui com o e-mail ${em}: ${location.origin + location.pathname}`;
+        const msg = `Oi! Te convidei para "${g.name}" no App Família. Toque no link e entre com o e-mail ${em} (ou sua conta Google):\n${joinLink(g)}`;
         if (navigator.share) navigator.share({ text: msg }).catch(() => {});
-        else { navigator.clipboard?.writeText(msg); toast("Convite criado. Mensagem copiada para enviar no WhatsApp.", 4000); }
+        else { navigator.clipboard?.writeText(msg); toast("Convite criado. Mensagem com o link copiada para enviar no WhatsApp.", 4500); }
       } catch (e) { toast(errMsg(e)); }
     };
   });
@@ -2357,7 +2412,8 @@ function groupModal(g, type) {
     <label class="f">Nome</label><input type="text" id="gName" value="${esc(g?.name || "")}" placeholder="${type === "calendar" ? "Ex.: Família, Igreja, Escola" : "Ex.: Casa, Mercado, Farmácia"}">
     <label class="f">Cor</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === color ? "on" : ""}" data-c="${c}" style="background:${c}"></button>`).join("")}</div>
     <div class="actions">
-      ${!isNew ? `<button class="btn danger" id="gDel" style="margin-right:auto">Excluir</button>` : ""}
+      ${!isNew && g.joinCode ? `<button class="btn ghost small" id="gResetJoin" style="margin-right:auto">🔄 Trocar link de convite</button>` : ""}
+      ${!isNew ? `<button class="btn danger" id="gDel"${g.joinCode ? "" : ' style="margin-right:auto"'}>Excluir</button>` : ""}
       <button class="btn ghost" id="gC">Cancelar</button><button class="btn primary" id="gOk">Salvar</button></div>`, (m, close) => {
     m.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { color = b.dataset.c; m.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b)); });
     m.querySelector("#gC").onclick = close;
@@ -2366,6 +2422,10 @@ function groupModal(g, type) {
       if (!name) { toast("Dê um nome."); return; }
       try { if (isNew) await createGroup(type, name, color); else await updateDoc(doc(db, "groups", g.id), { name, color }); close(); }
       catch (e) { toast(errMsg(e)); }
+    };
+    if (!isNew && g.joinCode) m.querySelector("#gResetJoin").onclick = async () => {
+      if (!(await confirmBox("Trocar o link de convite? O link antigo deixa de funcionar (quem já entrou continua).", "Trocar", false))) return;
+      try { await updateDoc(doc(db, "groups", g.id), { joinCode: randomToken() }); toast("Link trocado. Use \"Convidar\" para enviar o novo."); } catch (e) { toast(errMsg(e)); }
     };
     if (!isNew) m.querySelector("#gDel").onclick = async () => {
       if (!(await confirmBox(`Excluir "${g.name}" para todos os membros? Todo o conteúdo será apagado.`, "Excluir"))) return;

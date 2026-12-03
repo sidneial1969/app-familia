@@ -117,6 +117,17 @@ service cloud.firestore {
           && request.resource.data.roles[request.auth.uid] == 'editor'
           && onlyMyKey('memberNames')
           && request.resource.data.inviteEmails.toSet() == resource.data.inviteEmails.toSet().difference([myEmail()].toSet()))
+        // Entrar pelo link de convite (precisa ter o código do link)
+        || (active()
+          && !(request.auth.uid in resource.data.memberIds)
+          && resource.data.get('joinCode', '') != ''
+          && request.resource.data.get('joinUsed', '') == resource.data.joinCode
+          && changed().hasOnly(['memberIds', 'roles', 'memberNames', 'inviteEmails', 'joinUsed'])
+          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([request.auth.uid].toSet())
+          && onlyMyKey('roles')
+          && request.resource.data.roles[request.auth.uid] == 'editor'
+          && onlyMyKey('memberNames')
+          && request.resource.data.inviteEmails.toSet().difference(resource.data.inviteEmails.toSet()).size() == 0)
         || (invited()
           && changed().hasOnly(['inviteEmails'])
           && request.resource.data.inviteEmails.toSet() == resource.data.inviteEmails.toSet().difference([myEmail()].toSet()))
