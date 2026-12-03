@@ -186,6 +186,8 @@
   .stepper button:disabled { opacity: .35; }
   .stepper .q { min-width: 38px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14.5px; }
   .stepper .q small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-top: -3px; }
+  .stock-actions { display: grid; grid-template-columns: 1.15fr 1.15fr .8fr; gap: 8px; margin-top: 10px; }
+  .stock-actions .btn { padding: 10px 6px; font-size: 14px; min-width: 0; }
   .qtybox { flex: none; min-width: 52px; text-align: center; background: var(--bg2); border-radius: 12px; padding: 5px 8px; font-weight: 800; font-variant-numeric: tabular-nums; font-size: 16px; line-height: 1.1; }
   .qtybox small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; }
   .qtybox.low { background: var(--warn-soft); color: var(--warn); }
@@ -364,14 +366,14 @@
           <button class="icon-btn" id="btnStockScan" title="Ler código de barras (entrada ou baixa)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
           <button class="go" id="btnStockAdd" title="Cadastrar item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
-        <div class="grid2" style="margin-top:10px">
-          <button class="btn" id="btnStockScan2">📷 Ler código (entrada/baixa)</button>
-          <button class="btn primary" id="btnStockAdd2">＋ Cadastrar item</button>
+        <div class="stock-actions">
+          <button class="btn" id="btnStockScan2">📷 Ler código</button>
+          <button class="btn" id="btnStockEdit">✏️ Editar itens</button>
+          <button class="btn primary" id="btnStockAdd2">＋ Novo</button>
         </div>
         <div class="chips" id="stockFilters" style="margin-top:12px"></div>
-        <div class="section-title" style="margin-top:4px">Itens <span class="count" id="stockCount">0</span><span class="grow"></span>
-          <button class="btn small" id="btnStockEdit">✏️ Ajustar quantidades</button></div>
-        <div class="dica hidden" id="stockEditHint" style="margin-bottom:10px">Modo de ajuste ligado: use <b>−</b> e <b>+</b> para dar baixa ou entrada. Toque em <b>Concluir</b> quando terminar.</div>
+        <div class="section-title" style="margin-top:4px">Itens <span class="count" id="stockCount">0</span></div>
+        <div class="dica hidden" id="stockEditHint" style="margin-bottom:10px">✏️ <b>Editando:</b> use <b>−</b> para dar baixa e <b>+</b> para dar entrada. Toque em <b>✓ Concluir</b> lá em cima quando terminar.</div>
         <div class="card flush" id="stockList"></div>
         <button class="btn block" id="btnMoves" style="margin-top:6px">🕘 Histórico de movimentações</button>
       </div>
@@ -453,10 +455,15 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.4.2";
-const APP_BUILD = "02/12/2026 23:36";
+const APP_VERSION = "1.4.3";
+const APP_BUILD = "02/12/2026 23:41";
 const CHANGELOG = [
-  { v: "1.4.2", d: APP_BUILD, items: [
+  { v: "1.4.3", d: APP_BUILD, items: [
+    "Estoque: botão \"✏️ Editar itens\" no topo; só nele aparecem o − e o +",
+    "Botões do estoque reorganizados: Ler código, Editar itens e Novo, sem aperto",
+    "Atualizações chegam na hora: o app busca a versão nova sempre que é aberto",
+  ] },
+  { v: "1.4.2", d: "02/12/2026 23:36", items: [
     "Estoque: a lista mostra só as quantidades; os botões − e + aparecem apenas no modo \"Ajustar quantidades\", evitando baixa sem querer",
   ] },
   { v: "1.4.1", d: "02/12/2026 23:32", items: [
@@ -1423,8 +1430,8 @@ function renderEstoque() {
   else if (S.stockFilter.startsWith("loc:")) arr = arr.filter((s) => s.location === S.stockFilter.slice(4));
   arr.sort((a, b) => (isLow(b) - isLow(a)) || (a.name || "").localeCompare(b.name || ""));
   $("stockCount").textContent = arr.length;
-  $("btnStockEdit").classList.toggle("hidden", !editable || !S.stock.length);
-  $("btnStockEdit").textContent = S.stockEdit ? "✓ Concluir" : "✏️ Ajustar quantidades";
+  $("btnStockEdit").disabled = !editable || !S.stock.length;
+  $("btnStockEdit").textContent = S.stockEdit ? "✓ Concluir" : "✏️ Editar itens";
   $("btnStockEdit").classList.toggle("primary", S.stockEdit);
   $("stockEditHint").classList.toggle("hidden", !S.stockEdit);
   $("stockList").innerHTML = arr.length ? arr.map((s) => {
@@ -2138,7 +2145,12 @@ $("btnShareLink").onclick = () => {
 };
 renderInstall();
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+    reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+  }).catch(() => {}));
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloaded || !navigator.serviceWorker.controller) return; reloaded = true; location.reload(); });
 }
 
 // =====================================================================
