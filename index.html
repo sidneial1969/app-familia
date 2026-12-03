@@ -166,6 +166,10 @@
   .month .d.today .n { background: var(--brand); color: #fff; font-weight: 700; }
   .month .d.sel { background: var(--soft); }
   .month .d.sel:not(.today) .n { color: var(--soft-ink); font-weight: 700; }
+  .month { gap: 3px; }
+  .month .d { border: 1px solid var(--line); border-radius: 10px; }
+  .month .d.out { border-color: transparent; }
+  .month .d.sel { border-color: var(--brand); }
   .month .d .dots { display: flex; gap: 3px; margin-top: 2px; height: 5px; }
   .month .d .dots i { width: 5px; height: 5px; border-radius: 50%; }
   .day-head { display: flex; align-items: flex-end; gap: 10px; margin: 22px 2px 10px; }
@@ -176,6 +180,14 @@
   .ev .time span { font-size: 12px; color: var(--muted); }
   .ev .bar { width: 4px; border-radius: 4px; flex: none; }
   .ev .t { font-weight: 650; font-size: 15.5px; }
+  .ev .acts { display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; flex: none; }
+  .ev .chk { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--muted); background: none; color: transparent; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .ev .chk:hover { border-color: var(--ok); color: var(--ok); }
+  .ev .chk.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .ev .post { border: 0; background: var(--bg2); border-radius: 8px; font-size: 12px; padding: 3px 7px; cursor: pointer; color: var(--ink2); white-space: nowrap; }
+  .ev.done .t { text-decoration: line-through; color: var(--muted); }
+  .ev.done { opacity: .7; }
+  .ev .late { color: var(--warn); font-weight: 700; }
   .ev .date-box { width: 50px; flex: none; text-align: center; border-radius: 12px; background: var(--bg2); padding: 4px 0; }
   .ev .date-box b { display: block; font-size: 18px; line-height: 1.1; }
   .ev .date-box span { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
@@ -478,10 +490,16 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.11.1";
-const APP_BUILD = "03/12/2026 09:10";
+const APP_VERSION = "1.12.0";
+const APP_BUILD = "03/12/2026 12:10";
 const CHANGELOG = [
-  { v: "1.11.1", d: APP_BUILD, items: [
+  { v: "1.12.0", d: APP_BUILD, items: [
+    "Agenda: botão ✓ para marcar o compromisso como cumprido (fica riscado; mostra quem marcou)",
+    "Agenda: botão ⏰ Adiar (1 hora, amanhã, depois de amanhã, 1 semana ou outra data). Em compromisso que se repete, adia só aquele dia",
+    "Compromisso que passou e não foi marcado aparece como ⏳ não cumprido",
+    "Calendário com bordinha clara separando os dias",
+  ] },
+  { v: "1.11.1", d: "03/12/2026 09:10", items: [
     "Botões com nomes claros: ✏️ Nome e cor e 🗑️ Excluir agenda / Excluir lista",
     "Ao trocar o nome de uma agenda sincronizada, a assinatura do iPhone/Google é atualizada (a mesma agenda, não cria outra)",
     "Ao excluir uma agenda sincronizada, a assinatura deixa de receber eventos",
@@ -611,7 +629,7 @@ const UNITS = ["un", "kg", "g", "L", "ml", "pct", "cx", "dz", "rolo"];
 const ACTION_LABEL = {
   acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
   item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
-  estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", grupo_excluido: "excluiu", convite_enviado: "convidou", convite_aceito: "aceitou convite",
+  estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", grupo_excluido: "excluiu", evento_cumprido: "marcou como cumprido", evento_adiado: "adiou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
   ia_foto: "identificou produto pela foto", sync_ativada: "ativou a sincronização da agenda", agenda_exportada: "exportou a agenda", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
 };
 
@@ -1077,16 +1095,106 @@ function visibleFrom(store, from, to) {
 const visibleEvents = () => { const [a, b] = monthRange(); return visibleFrom(S.events, ymd(a), ymd(b)); };
 const upcomingList = () => visibleFrom(S.upcoming, ymd(new Date()), ymd(addDays(new Date(), 30)));
 
+// ---------- Cumprido / Adiar ----------
+const isDone = (e) => isRec(e) ? (e.doneDates || []).includes(e.date) : !!e.done;
+function isPast(e) {
+  const today = ymd(new Date());
+  if (e.date < today) return true;
+  if (e.date > today || e.allDay) return false;
+  const now = new Date(), hm = pad(now.getHours()) + ":" + pad(now.getMinutes());
+  return (e.end || e.start || "23:59") < hm;
+}
+function findEv(cid, eid) {
+  return (S.recur[cid] || []).find((x) => x.id === eid) || (S.events[cid] || []).find((x) => x.id === eid) || (S.upcoming[cid] || []).find((x) => x.id === eid);
+}
+async function toggleEvDone(key) {
+  const [cid, eid, day] = key.split("/");
+  const ev = findEv(cid, eid); if (!ev) return;
+  const ref = doc(db, "groups", cid, "events", eid);
+  try {
+    if (isRec(ev)) {
+      const on = (ev.doneDates || []).includes(day);
+      await updateDoc(ref, { doneDates: on ? arrayRemove(day) : arrayUnion(day), updatedAt: serverTimestamp() });
+      if (!on) { logAction("evento_cumprido", ev.title); toast("✅ Cumprido!"); }
+    } else {
+      const on = !!ev.done;
+      await updateDoc(ref, on ? { done: false, doneBy: deleteField(), doneByName: deleteField(), doneAt: deleteField(), updatedAt: serverTimestamp() }
+        : { done: true, doneBy: S.user.uid, doneByName: S.myName, doneAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      if (!on) { logAction("evento_cumprido", ev.title); toast("✅ Cumprido!"); }
+    }
+    scheduleFeed(cid);
+  } catch (e) { toast(errMsg(e)); }
+}
+function shiftTime(hm, mins) {
+  if (!hm) return hm;
+  const [h, m] = hm.split(":").map(Number); const t = h * 60 + m + mins;
+  return t >= 24 * 60 ? null : pad(Math.floor(t / 60)) + ":" + pad(t % 60);
+}
+function postponeModal(key) {
+  const [cid, eid, day] = key.split("/");
+  const ev = findEv(cid, eid); if (!ev) return;
+  const base = parseYmd(day), today = new Date();
+  const from = base < new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? today : base; // atrasado: conta a partir de hoje
+  const opts = [];
+  if (!ev.allDay && ev.start && shiftTime(ev.end || ev.start, 60)) opts.push(["h1", `⏱️ 1 hora mais tarde (${shiftTime(ev.start, 60)})`]);
+  opts.push(["d1", `📅 Amanhã (${addDays(from, 1).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
+  opts.push(["d2", `📅 Depois de amanhã (${addDays(from, 2).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
+  opts.push(["w1", `🗓️ Daqui a 1 semana (${addDays(from, 7).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
+  openModal(`<h3>Adiar "${esc(ev.title)}"</h3>
+    ${isRec(ev) ? `<p class="muted small" style="margin:0">Compromisso que se repete: só o dia ${base.toLocaleDateString("pt-BR")} será adiado. As outras repetições continuam iguais.</p>` : ""}
+    <div style="display:grid;gap:8px;margin-top:14px">${opts.map(([k, l]) => `<button class="btn block" data-p="${k}" style="justify-content:flex-start">${l}</button>`).join("")}</div>
+    <label class="f">Ou escolha a data${ev.allDay ? "" : " e a hora"}</label>
+    <div class="row" style="gap:8px"><input type="date" id="ppDate" value="${ymd(addDays(from, 1))}" class="grow">${ev.allDay ? "" : `<input type="time" id="ppTime" value="${esc(ev.start || "09:00")}" style="width:auto">`}</div>
+    <div class="actions"><button class="btn ghost" id="ppC">Cancelar</button><button class="btn primary" id="ppOk">Adiar para esta data</button></div>`, (m, close) => {
+    m.querySelector("#ppC").onclick = close;
+    const apply = async (date, start) => {
+      if (!date) { toast("Escolha a data."); return; }
+      let end = ev.end;
+      if (!ev.allDay && start && ev.start) {
+        const [h1, m1] = ev.start.split(":").map(Number), [h2, m2] = (ev.end || ev.start).split(":").map(Number);
+        end = shiftTime(start, Math.max(0, h2 * 60 + m2 - (h1 * 60 + m1))) || "23:59";
+      }
+      const upd = { date, ...(ev.allDay ? {} : { start: start || ev.start, end }) };
+      try {
+        if (isRec(ev)) {
+          const copy = { title: ev.title, notes: ev.notes || "", location: ev.location || "", allDay: !!ev.allDay, start: ev.start || "", end: ev.end || "",
+            reminder: ev.reminder ?? -1, repeat: "none", interval: 1, endType: "never", until: "", count: 0, ...upd,
+            postponedFrom: day, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() };
+          await addDoc(collection(db, "groups", cid, "events"), copy);
+          await updateDoc(doc(db, "groups", cid, "events", eid), { exDates: arrayUnion(day), updatedAt: serverTimestamp() });
+        } else {
+          await updateDoc(doc(db, "groups", cid, "events", eid), { ...upd, postponedFrom: ev.postponedFrom || day, updatedAt: serverTimestamp() });
+        }
+        logAction("evento_adiado", `${ev.title} → ${date}`);
+        scheduleFeed(cid);
+        close();
+        toast(`⏰ Adiado para ${parseYmd(date).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}${!ev.allDay && upd.start ? " às " + upd.start : ""}`, 4000);
+      } catch (e) { toast(errMsg(e)); }
+    };
+    m.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => {
+      const k = b.dataset.p;
+      if (k === "h1") return apply(day, shiftTime(ev.start, 60));
+      apply(ymd(addDays(from, { d1: 1, d2: 2, w1: 7 }[k])), ev.start);
+    });
+    m.querySelector("#ppOk").onclick = () => apply(m.querySelector("#ppDate").value, m.querySelector("#ppTime")?.value || ev.start);
+  });
+}
 function evCard(e, withDate = false) {
   const d = parseYmd(e.date);
   const left = withDate
     ? `<div class="date-box"><b>${d.getDate()}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div>`
     : `<div class="time">${e.allDay ? `<b style="font-size:13px">Dia</b><span>inteiro</span>` : `<b>${esc(e.start || "")}</b><span>${esc(e.end || "")}</span>`}</div>`;
   const when = withDate ? (e.allDay ? "Dia inteiro" : esc(e.start || "") + (e.end ? "–" + esc(e.end) : "")) + " · " : "";
-  return `<div class="ev" data-ev="${e.calId}/${e.id}/${e.date}" data-src="${withDate ? "up" : "m"}">
+  const done = isDone(e), key = `${e.calId}/${e.id}/${e.date}`;
+  const cal = groupById(e.calId), ed = cal && canEdit(cal);
+  const late = !done && isPast(e);
+  const doneTxt = done ? ` · ✅ cumprido${e.doneByName && !isRec(e) ? " por " + esc(e.doneByName) : ""}` : late ? ` · <span class="late">⏳ não cumprido</span>` : "";
+  return `<div class="ev ${done ? "done" : ""}" data-ev="${key}" data-src="${withDate ? "up" : "m"}">
     ${left}<div class="bar" style="background:${esc(e.color)}"></div>
     <div class="grow"><div class="t">${esc(e.title)}</div>
-      <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}${isRec(e) ? " · 🔁" : ""}</div></div>
+      <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}${isRec(e) ? " · 🔁" : ""}${doneTxt}</div></div>
+    ${ed ? `<div class="acts"><button class="chk ${done ? "on" : ""}" data-done="${key}" title="${done ? "Desmarcar" : "Marcar como cumprido"}">✓</button>${done ? "" : `<button class="post" data-post="${key}" title="Adiar">⏰ Adiar</button>`}</div>`
+      : done ? `<div class="acts"><span class="chk on">✓</span></div>` : ""}
   </div>`;
 }
 function renderAgenda() {
@@ -1121,6 +1229,8 @@ function renderAgenda() {
   $("dayEvents").innerHTML = list.length ? list.map((e) => evCard(e)).join("") : `<div class="card empty"><div class="big">🗓️</div>Nada marcado neste dia.</div>`;
   const up = upcomingList().slice(0, 8);
   $("upcoming").innerHTML = up.length ? up.map((e) => evCard(e, true)).join("") : `<div class="card empty">Nenhum evento nos próximos 30 dias.</div>`;
+  document.querySelectorAll("#tab-agenda [data-done]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); toggleEvDone(b.dataset.done); });
+  document.querySelectorAll("#tab-agenda [data-post]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); postponeModal(b.dataset.post); });
   document.querySelectorAll("#tab-agenda [data-ev]").forEach((el) => el.onclick = () => {
     const [cid, eid, day] = el.dataset.ev.split("/");
     const ser = (S.recur[cid] || []).find((x) => x.id === eid);
@@ -1525,7 +1635,7 @@ function checkReminders() {
   const now = Date.now();
   const sent = JSON.parse(localStorage.getItem("af_sent") || "{}");
   for (const e of upcomingList()) {
-    if (!(e.reminder >= 0)) continue;
+    if (!(e.reminder >= 0) || isDone(e)) continue;
     const [y, mo, d] = e.date.split("-").map(Number);
     const [h, mi] = (e.allDay ? "08:00" : e.start || "09:00").split(":").map(Number);
     const startAt = new Date(y, mo - 1, d, h, mi).getTime();
