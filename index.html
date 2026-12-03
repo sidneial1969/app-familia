@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8603c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Família">
+<title>App Família</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e8603c'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EF%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f3ef; --card: #ffffff; --ink: #24201c; --muted: #7a7068; --line: #e6dfd7;
+    --brand: #e8603c; --brand-ink: #ffffff; --ok: #2f9e6b; --danger: #d23c3c; --soft: #fbeee8;
+    --radius: 14px; --shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171513; --card: #221f1c; --ink: #f1ece6; --muted: #a59a90; --line: #35302b; --soft: #3a2820; --shadow: none; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+  header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: calc(env(safe-area-inset-top) + 12px) 16px 8px; display: flex; align-items: center; gap: 10px; }
+  header.top h1 { font-size: 22px; margin: 0; flex: 1; }
+  main { padding: 0 16px calc(90px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+  nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav.tabs button { flex: 1; border: 0; background: none; padding: 10px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  nav.tabs button svg { width: 24px; height: 24px; }
+  nav.tabs button.on { color: var(--brand); }
+  .badge { background: var(--danger); color: #fff; border-radius: 10px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); padding: 14px; margin-bottom: 12px; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 14px; background: var(--soft); color: var(--brand); font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--brand); color: var(--brand-ink); }
+  .btn.danger { background: transparent; color: var(--danger); }
+  .btn.ghost { background: transparent; color: var(--muted); }
+  .btn.small { padding: 6px 10px; font-size: 14px; }
+  .btn:disabled { opacity: .5; }
+  .icon-btn { border: 0; background: none; padding: 8px; border-radius: 10px; cursor: pointer; color: var(--ink); display: inline-flex; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=time], input[type=search], select, textarea {
+    width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); }
+  label.f { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fab { position: fixed; right: 18px; bottom: calc(78px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 30px; box-shadow: 0 4px 12px rgba(0,0,0,.25); cursor: pointer; z-index: 6; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 20px; padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+  .chip.on { border-color: var(--brand); background: var(--soft); color: var(--brand); font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  /* Login */
+  #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  #login .box { width: 100%; max-width: 380px; }
+  .logo { width: 72px; height: 72px; border-radius: 20px; background: var(--brand); color: #fff; font-size: 40px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
+  .gbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #222; border: 1px solid #ddd; border-radius: 10px; padding: 12px; font-weight: 600; cursor: pointer; }
+  .sep { text-align: center; color: var(--muted); font-size: 13px; margin: 16px 0; }
+  /* Calendário */
+  .cal-head { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+  .cal-head h2 { flex: 1; font-size: 18px; margin: 0; text-transform: capitalize; }
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; background: var(--card); border-radius: var(--radius); padding: 8px; border: 1px solid var(--line); }
+  .month .wd { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0; }
+  .month .d { aspect-ratio: 1 / 1; border: 0; background: none; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 6px; cursor: pointer; font-size: 15px; }
+  .month .d.out { color: var(--muted); opacity: .45; }
+  .month .d.today span.n { background: var(--brand); color: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+  .month .d.sel { background: var(--soft); }
+  .month .d .dots { display: flex; gap: 2px; margin-top: 3px; flex-wrap: wrap; justify-content: center; max-width: 30px; }
+  .month .d .dots i { width: 5px; height: 5px; border-radius: 50%; }
+  .ev { display: flex; gap: 10px; align-items: stretch; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .ev:last-child { border-bottom: 0; }
+  .ev .bar { width: 4px; border-radius: 4px; }
+  .ev .t { font-weight: 600; }
+  /* Compras */
+  .additem { display: flex; gap: 6px; margin-bottom: 12px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--bg); flex: none; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 20px; }
+  .item.done .name { text-decoration: line-through; color: var(--muted); }
+  .check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); background: none; flex: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; padding: 0; }
+  .item.done .check { background: var(--ok); border-color: var(--ok); }
+  .totals { display: flex; justify-content: space-between; font-size: 14px; }
+  .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .best { color: var(--ok); font-weight: 700; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.cmp td, table.cmp th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+  .modal { background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  @media (min-width: 640px) { .modal-bg { align-items: center; } .modal { border-radius: 18px; } }
+  .modal h3 { margin: 0 0 6px; font-size: 19px; }
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .photo-prev { width: 100%; max-height: 220px; object-fit: contain; border-radius: 12px; background: var(--bg); margin-top: 6px; }
+  #reader { width: 100%; border-radius: 12px; overflow: hidden; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom)); background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 40; font-size: 14px; max-width: 90vw; text-align: center; }
+  .banner { background: var(--soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+  .member { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+  .swatch.on { border-color: var(--ink); }
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 8px; }
+  .empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="hidden">
+  <div class="box">
+    <div class="logo">F</div>
+    <h2 style="text-align:center;margin:0 0 4px">App Família</h2>
+    <p class="muted" style="text-align:center;margin:0 0 22px">Agenda e lista de compras compartilhadas</p>
+    <button class="gbtn" id="btnGoogle">
+      <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
+      Entrar com Google
+    </button>
+    <div class="sep">ou com e-mail e senha</div>
+    <div class="card">
+      <div id="nameWrap" class="hidden"><label class="f">Seu nome</label><input type="text" id="lgName" autocomplete="name"></div>
+      <label class="f">E-mail</label><input type="email" id="lgEmail" autocomplete="email">
+      <label class="f">Senha</label><input type="password" id="lgPass" autocomplete="current-password">
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary grow" id="btnEmail">Entrar</button>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:8px">
+        <button class="btn ghost small" id="btnToggleMode">Criar conta</button>
+        <button class="btn ghost small" id="btnForgot">Esqueci a senha</button>
+      </div>
+    </div>
+    <p id="lgMsg" class="small" style="color:var(--danger);text-align:center"></p>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="app" class="hidden">
+  <header class="top">
+    <h1 id="pageTitle">Agenda</h1>
+    <button class="icon-btn hidden" id="btnNotif" title="Ativar lembretes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <div id="verifyBanner" class="banner hidden">
+      Confirme seu e-mail (enviamos um link) para poder aceitar convites.
+      <div class="row" style="margin-top:6px"><button class="btn small" id="btnResend">Reenviar link</button><button class="btn small ghost" id="btnReloadUser">Já confirmei</button></div>
+    </div>
+
+    <!-- AGENDA -->
+    <div id="tab-agenda">
+      <div class="chips" id="calChips"></div>
+      <div class="cal-head">
+        <button class="icon-btn" id="prevM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+        <h2 id="monthTitle"></h2>
+        <button class="btn small" id="todayBtn">Hoje</button>
+        <button class="icon-btn" id="nextM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <div class="month" id="monthGrid"></div>
+      <div class="section-title" id="dayTitle"></div>
+      <div class="card" id="dayEvents"></div>
+    </div>
+
+    <!-- COMPRAS -->
+    <div id="tab-compras" class="hidden">
+      <div class="chips" id="listChips"></div>
+      <div id="listArea">
+        <div class="additem">
+          <input type="text" id="quickItem" placeholder="Adicionar item…" enterkeyhint="done">
+          <button class="icon-btn" id="btnScanQuick" title="Ler código de barras" style="background:var(--soft);color:var(--brand)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+          </button>
+          <button class="btn primary" id="btnAddQuick">+</button>
+        </div>
+        <div class="card" id="itemsPending"></div>
+        <div class="row" style="justify-content:space-between;margin:14px 0 6px">
+          <span class="section-title" style="margin:0">Comprados</span>
+          <button class="btn small ghost" id="btnClearDone">Limpar comprados</button>
+        </div>
+        <div class="card" id="itemsDone"></div>
+        <div class="card">
+          <div class="totals"><span>Previsto (a comprar)</span><b class="price" id="totPending">R$ 0,00</b></div>
+          <div class="totals" style="margin-top:4px"><span>Já comprado</span><b class="price" id="totDone">R$ 0,00</b></div>
+        </div>
+        <button class="btn" style="width:100%" id="btnCompare">📊 Comparar preços</button>
+      </div>
+    </div>
+
+    <!-- FAMÍLIA -->
+    <div id="tab-familia" class="hidden">
+      <div id="invitesArea"></div>
+      <div class="section-title">Calendários</div>
+      <div id="groupsCal"></div>
+      <button class="btn" id="btnNewCal" style="width:100%">+ Novo calendário</button>
+      <div class="section-title">Listas de compras</div>
+      <div id="groupsList"></div>
+      <button class="btn" id="btnNewList" style="width:100%">+ Nova lista</button>
+      <div class="section-title">Minha conta</div>
+      <div class="card">
+        <div class="row"><div class="grow"><b id="meName"></b><div class="muted small" id="meEmail"></div></div><button class="btn small" id="btnLogout">Sair</button></div>
+      </div>
+      <p class="muted small" style="text-align:center">App Família · por Sidnei de Almeida</p>
+    </div>
+  </main>
+
+  <button class="fab" id="fab">+</button>
+
+  <nav class="tabs">
+    <button data-tab="agenda" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Agenda</button>
+    <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>Compras</button>
+    <button data-tab="familia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Família<span id="invBadge" class="badge hidden"></span></span></button>
+  </nav>
+</section>
+
+<div id="modalRoot"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updateProfile
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, getDocs,
+  serverTimestamp, arrayUnion, arrayRemove, deleteField, writeBatch
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+// ---------- Configuração ----------
+const firebaseConfig = {
+  apiKey: "AIzaSyAktZiMLsATzBcbVZSBcVNZtVi-R_aVFxw",
+  authDomain: "app-familia-sda.firebaseapp.com",
+  projectId: "app-familia-sda",
+  storageBucket: "app-familia-sda.firebasestorage.app",
+  messagingSenderId: "925476891098",
+  appId: "1:925476891098:web:f52de011fb8fa33ac278e3"
+};
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+auth.languageCode = "pt-BR";
+let db;
+try {
+  db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+} catch (e) {
+  db = initializeFirestore(fbApp, {});
+}
+
+const COLORS = ["#e8603c", "#3b82f6", "#2f9e6b", "#a855f7", "#eab308", "#ec4899", "#14b8a6", "#64748b"];
+const ROLE_LABEL = { owner: "dono", editor: "editor", viewer: "leitor" };
+const REMINDERS = [[-1, "Sem lembrete"], [0, "Na hora"], [10, "10 min antes"], [30, "30 min antes"], [60, "1 hora antes"], [120, "2 horas antes"], [1440, "1 dia antes"], [2880, "2 dias antes"]];
+
+// ---------- Utilidades ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const normKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const priceKey = (it) => it.barcode ? "cb:" + it.barcode : "n:" + normKey(it.name);
+const toNum = (v) => { if (v === "" || v == null) return 0; return Number(String(v).replace(/\./g, "").replace(",", ".")) || 0; };
+const numStr = (v) => v ? String(v).replace(".", ",") : "";
+
+function toast(msg, ms = 2600) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+function errMsg(e) {
+  const c = e?.code || "";
+  const map = {
+    "auth/invalid-credential": "E-mail ou senha incorretos.",
+    "auth/wrong-password": "Senha incorreta.",
+    "auth/user-not-found": "Conta não encontrada.",
+    "auth/email-already-in-use": "Este e-mail já tem conta. Use \"Entrar\".",
+    "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
+    "auth/invalid-email": "E-mail inválido.",
+    "auth/operation-not-allowed": "Login por e-mail/senha ainda não foi ativado no Firebase.",
+    "auth/unauthorized-domain": "Este endereço ainda não está autorizado no Firebase (Authentication → Configurações → Domínios autorizados).",
+    "auth/popup-closed-by-user": "Janela de login fechada.",
+    "auth/network-request-failed": "Sem conexão com a internet.",
+    "permission-denied": "Sem permissão para isso.",
+  };
+  return map[c] || (e?.message || "Algo deu errado.");
+}
+
+function openModal(html, onMount) {
+  const bg = document.createElement("div");
+  bg.className = "modal-bg";
+  bg.innerHTML = `<div class="modal">${html}</div>`;
+  bg.addEventListener("click", (ev) => { if (ev.target === bg) close(); });
+  $("modalRoot").appendChild(bg);
+  const m = bg.querySelector(".modal");
+  function close() { bg.dispatchEvent(new Event("closing")); bg.remove(); }
+  onMount && onMount(m, close, bg);
+  return close;
+}
+function confirmBox(text, okLabel = "Confirmar", danger = true) {
+  return new Promise((res) => {
+    openModal(`<p style="margin:4px 0 0">${esc(text)}</p><div class="actions"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn ${danger ? "danger" : "primary"}" data-a="yes">${esc(okLabel)}</button></div>`,
+      (m, close) => {
+        m.querySelector('[data-a="no"]').onclick = () => { close(); res(false); };
+        m.querySelector('[data-a="yes"]').onclick = () => { close(); res(true); };
+      });
+  });
+}
+
+// Compacta foto para caber no Firestore gratuito (~60-150 KB)
+function compressImage(file, maxSide = 720, quality = 0.62) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      let { width: w, height: h } = img;
+      const scale = Math.min(1, maxSide / Math.max(w, h));
+      w = Math.round(w * scale); h = Math.round(h * scale);
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      let q = quality, out = c.toDataURL("image/jpeg", q);
+      while (out.length > 200000 && q > 0.3) { q -= 0.08; out = c.toDataURL("image/jpeg", q); }
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Não consegui ler a imagem.")); };
+    img.src = url;
+  });
+}
+
+// ---------- Estado ----------
+const S = {
+  user: null, myName: "", myEmail: "",
+  groups: [], invites: [],
+  tab: "agenda",
+  month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  selDay: ymd(new Date()),
+  hiddenCals: new Set(JSON.parse(localStorage.getItem("af_hiddenCals") || "[]")),
+  events: {},          // calId -> [eventos]
+  currentList: localStorage.getItem("af_list") || null,
+  items: [],
+  unsub: { groups: null, invites: null, events: [], items: null },
+  bootstrapped: false,
+};
+const calendars = () => S.groups.filter((g) => g.type === "calendar").sort((a, b) => a.name.localeCompare(b.name));
+const lists = () => S.groups.filter((g) => g.type === "list").sort((a, b) => a.name.localeCompare(b.name));
+const myRole = (g) => g?.roles?.[S.user.uid];
+const canEdit = (g) => ["owner", "editor"].includes(myRole(g));
+const groupById = (id) => S.groups.find((g) => g.id === id);
+
+// ---------- Login ----------
+let signupMode = false;
+$("btnGoogle").onclick = async () => {
+  $("lgMsg").textContent = "";
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") {
+      await signInWithRedirect(auth, provider);
+    } else if (e.code !== "auth/cancelled-popup-request") $("lgMsg").textContent = errMsg(e);
+  }
+};
+getRedirectResult(auth).catch((e) => { $("lgMsg").textContent = errMsg(e); });
+
+$("btnToggleMode").onclick = () => {
+  signupMode = !signupMode;
+  $("nameWrap").classList.toggle("hidden", !signupMode);
+  $("btnEmail").textContent = signupMode ? "Criar conta" : "Entrar";
+  $("btnToggleMode").textContent = signupMode ? "Já tenho conta" : "Criar conta";
+  $("lgPass").autocomplete = signupMode ? "new-password" : "current-password";
+};
+$("btnEmail").onclick = async () => {
+  const email = $("lgEmail").value.trim(), pass = $("lgPass").value;
+  $("lgMsg").textContent = "";
+  if (!email || !pass) { $("lgMsg").textContent = "Preencha e-mail e senha."; return; }
+  try {
+    if (signupMode) {
+      const name = $("lgName").value.trim();
+      if (!name) { $("lgMsg").textContent = "Informe seu nome."; return; }
+      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(cred.user, { displayName: name });
+      await sendEmailVerification(cred.user);
+      S.myName = name;
+      toast("Conta criada! Enviamos um link de confirmação para seu e-mail.", 4000);
+    } else {
+      await signInWithEmailAndPassword(auth, email, pass);
+    }
+  } catch (e) { $("lgMsg").textContent = errMsg(e); }
+};
+$("btnForgot").onclick = async () => {
+  const email = $("lgEmail").value.trim();
+  if (!email) { $("lgMsg").textContent = "Digite seu e-mail acima e toque de novo em \"Esqueci a senha\"."; return; }
+  try { await sendPasswordResetEmail(auth, email); toast("Enviamos um link para redefinir a senha.", 4000); }
+  catch (e) { $("lgMsg").textContent = errMsg(e); }
+};
+$("btnLogout").onclick = async () => { if (await confirmBox("Sair da sua conta neste aparelho?", "Sair", false)) signOut(auth); };
+$("btnResend").onclick = async () => { try { await sendEmailVerification(auth.currentUser); toast("Link reenviado."); } catch (e) { toast(errMsg(e)); } };
+$("btnReloadUser").onclick = async () => {
+  await auth.currentUser.reload();
+  await auth.currentUser.getIdToken(true);
+  if (auth.currentUser.emailVerified) { toast("E-mail confirmado!"); startData(); } else toast("Ainda não confirmado. Veja sua caixa de entrada.");
+};
+
+onAuthStateChanged(auth, (user) => {
+  stopAll();
+  S.user = user;
+  if (!user) {
+    $("login").classList.remove("hidden"); $("app").classList.add("hidden");
+    return;
+  }
+  S.myName = user.displayName || S.myName || (user.email || "").split("@")[0];
+  S.myEmail = (user.email || "").toLowerCase();
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  $("meName").textContent = S.myName; $("meEmail").textContent = user.email || "";
+  startData();
+});
+
+function stopAll() {
+  S.unsub.groups?.(); S.unsub.invites?.(); S.unsub.items?.();
+  S.unsub.events.forEach((u) => u()); S.unsub.events = [];
+  S.unsub = { groups: null, invites: null, events: [], items: null };
+  S.groups = []; S.invites = []; S.events = {}; S.items = []; S.bootstrapped = false;
+  eventsSubKey = ""; itemsSubId = null;
+}
+
+// ---------- Dados ----------
+function startData() {
+  const u = auth.currentUser;
+  const verified = u.emailVerified;
+  $("verifyBanner").classList.toggle("hidden", verified);
+  S.unsub.groups?.(); S.unsub.invites?.();
+
+  let gotGroups = false, gotInv = !verified;
+  S.unsub.groups = onSnapshot(query(collection(db, "groups"), where("memberIds", "array-contains", u.uid)), { includeMetadataChanges: true }, (snap) => {
+    S.groups = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!snap.metadata.fromCache) { gotGroups = true; maybeBootstrap(gotGroups, gotInv); }
+    onGroupsChanged();
+  }, (e) => toast(errMsg(e)));
+
+  if (verified && S.myEmail) {
+    S.unsub.invites = onSnapshot(query(collection(db, "groups"), where("inviteEmails", "array-contains", S.myEmail)), { includeMetadataChanges: true }, (snap) => {
+      S.invites = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => !(g.memberIds || []).includes(u.uid));
+      if (!snap.metadata.fromCache) { gotInv = true; maybeBootstrap(gotGroups, gotInv); }
+      renderFamilia();
+    }, (e) => console.warn(e));
+  } else { S.invites = []; }
+}
+
+// Na primeira vez, cria "Minha agenda" e "Mercado"
+async function maybeBootstrap(gotGroups, gotInv) {
+  if (S.bootstrapped || !gotGroups || !gotInv) return;
+  S.bootstrapped = true;
+  const flag = "af_boot_" + S.user.uid;
+  if (S.groups.length || S.invites.length || localStorage.getItem(flag)) return;
+  localStorage.setItem(flag, "1");
+  await createGroup("calendar", "Minha agenda", COLORS[0]);
+  await createGroup("list", "Mercado", COLORS[2]);
+}
+
+function createGroup(type, name, color) {
+  const uid = S.user.uid;
+  return addDoc(collection(db, "groups"), {
+    type, name, color, ownerId: uid,
+    memberIds: [uid], roles: { [uid]: "owner" }, memberNames: { [uid]: S.myName },
+    inviteEmails: [], createdAt: serverTimestamp(),
+  });
+}
+
+function onGroupsChanged() {
+  subscribeEvents();
+  const ls = lists();
+  if (!ls.find((l) => l.id === S.currentList)) S.currentList = ls[0]?.id || null;
+  subscribeItems();
+  renderAll();
+}
+
+// ---------- Agenda ----------
+function monthRange() {
+  const first = new Date(S.month);
+  const start = new Date(first); start.setDate(1 - first.getDay());
+  const end = new Date(start); end.setDate(start.getDate() + 41);
+  return [start, end];
+}
+let eventsSubKey = "";
+function subscribeEvents() {
+  const [start, end] = monthRange();
+  const cals = calendars();
+  const key = cals.map((c) => c.id).join(",") + "|" + ymd(start);
+  if (key === eventsSubKey) return;
+  eventsSubKey = key;
+  S.unsub.events.forEach((u) => u()); S.unsub.events = [];
+  S.events = {};
+  cals.forEach((c) => {
+    const q = query(collection(db, "groups", c.id, "events"), where("date", ">=", ymd(start)), where("date", "<=", ymd(end)));
+    S.unsub.events.push(onSnapshot(q, (snap) => {
+      S.events[c.id] = snap.docs.map((d) => ({ id: d.id, calId: c.id, ...d.data() }));
+      renderAgenda();
+    }, (e) => console.warn(e)));
+  });
+}
+function visibleEvents() {
+  const out = [];
+  for (const c of calendars()) {
+    if (S.hiddenCals.has(c.id)) continue;
+    for (const ev of S.events[c.id] || []) out.push({ ...ev, color: c.color, calName: c.name });
+  }
+  return out.sort((a, b) => (a.date + (a.allDay ? "00" : a.start || "")).localeCompare(b.date + (b.allDay ? "00" : b.start || "")));
+}
+
+function renderAgenda() {
+  // chips de calendários
+  $("calChips").innerHTML = calendars().map((c) =>
+    `<button class="chip ${S.hiddenCals.has(c.id) ? "" : "on"}" data-cal="${c.id}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join("");
+  $("calChips").querySelectorAll("[data-cal]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.cal;
+    S.hiddenCals.has(id) ? S.hiddenCals.delete(id) : S.hiddenCals.add(id);
+    localStorage.setItem("af_hiddenCals", JSON.stringify([...S.hiddenCals]));
+    renderAgenda();
+  });
+
+  const m = S.month;
+  $("monthTitle").textContent = m.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const [start] = monthRange();
+  const evs = visibleEvents();
+  const byDay = {};
+  evs.forEach((e) => (byDay[e.date] ||= []).push(e));
+  const today = ymd(new Date());
+  let html = ["D", "S", "T", "Q", "Q", "S", "S"].map((w) => `<div class="wd">${w}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const k = ymd(d);
+    const dots = (byDay[k] || []).slice(0, 4).map((e) => `<i style="background:${esc(e.color)}"></i>`).join("");
+    html += `<button class="d ${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === S.selDay ? "sel" : ""}" data-day="${k}"><span class="n">${d.getDate()}</span><span class="dots">${dots}</span></button>`;
+  }
+  $("monthGrid").innerHTML = html;
+  $("monthGrid").querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { S.selDay = b.dataset.day; renderAgenda(); });
+
+  const sel = parseYmd(S.selDay);
+  $("dayTitle").textContent = sel.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const list = byDay[S.selDay] || [];
+  $("dayEvents").innerHTML = list.length ? list.map((e) => `
+    <div class="ev" data-ev="${e.calId}/${e.id}">
+      <div class="bar" style="background:${esc(e.color)}"></div>
+      <div class="grow">
+        <div class="t">${esc(e.title)}</div>
+        <div class="muted small">${e.allDay ? "Dia inteiro" : esc(e.start || "") + (e.end ? " – " + esc(e.end) : "")}${e.location ? " · " + esc(e.location) : ""}</div>
+        <div class="muted small">${esc(e.calName)}${e.reminder >= 0 ? " · 🔔" : ""}</div>
+      </div>
+    </div>`).join("") : `<div class="empty">Nada marcado neste dia.<br><button class="btn small" style="margin-top:10px" id="addOnDay">+ Adicionar evento</button></div>`;
+  $("dayEvents").querySelectorAll("[data-ev]").forEach((el) => el.onclick = () => {
+    const [cid, eid] = el.dataset.ev.split("/");
+    const ev = (S.events[cid] || []).find((x) => x.id === eid);
+    if (ev) eventModal(ev);
+  });
+  $("addOnDay") && ($("addOnDay").onclick = () => eventModal(null));
+}
+$("prevM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() - 1, 1); subscribeEvents(); renderAgenda(); };
+$("nextM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + 1, 1); subscribeEvents(); renderAgenda(); };
+$("todayBtn").onclick = () => { const t = new Date(); S.month = new Date(t.getFullYear(), t.getMonth(), 1); S.selDay = ymd(t); subscribeEvents(); renderAgenda(); };
+
+function eventModal(ev) {
+  const editable = calendars().filter(canEdit);
+  if (!ev && !editable.length) { toast("Você não tem calendário onde possa criar eventos."); return; }
+  const cal = ev ? groupById(ev.calId) : null;
+  const ro = ev && !canEdit(cal);
+  const v = ev || { title: "", date: S.selDay, allDay: false, start: "09:00", end: "10:00", location: "", notes: "", reminder: 30, calId: editable[0].id };
+  const calOpts = (ev && ro ? [cal] : editable).map((c) => `<option value="${c.id}" ${c.id === v.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  openModal(`
+    <h3>${ev ? (ro ? "Evento" : "Editar evento") : "Novo evento"}</h3>
+    <label class="f">Título</label><input type="text" id="evTitle" value="${esc(v.title)}" ${ro ? "disabled" : ""}>
+    <label class="f">Calendário</label><select id="evCal" ${ro || ev ? "disabled" : ""}>${calOpts}</select>
+    <label class="f">Data</label><input type="date" id="evDate" value="${esc(v.date)}" ${ro ? "disabled" : ""}>
+    <label class="row" style="margin-top:10px;gap:8px"><input type="checkbox" id="evAll" ${v.allDay ? "checked" : ""} ${ro ? "disabled" : ""}> Dia inteiro</label>
+    <div class="grid2" id="evTimes">
+      <div><label class="f">Início</label><input type="time" id="evStart" value="${esc(v.start || "")}" ${ro ? "disabled" : ""}></div>
+      <div><label class="f">Fim</label><input type="time" id="evEnd" value="${esc(v.end || "")}" ${ro ? "disabled" : ""}></div>
+    </div>
+    <label class="f">Local</label><input type="text" id="evLoc" value="${esc(v.location || "")}" ${ro ? "disabled" : ""}>
+    <label class="f">Lembrete</label><select id="evRem" ${ro ? "disabled" : ""}>${REMINDERS.map(([m, l]) => `<option value="${m}" ${Number(v.reminder) === m ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <label class="f">Observações</label><textarea id="evNotes" rows="3" ${ro ? "disabled" : ""}>${esc(v.notes || "")}</textarea>
+    ${ev?.createdByName ? `<p class="muted small">Criado por ${esc(ev.createdByName)}</p>` : ""}
+    ${ev ? `<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+      <button class="btn small" id="evGcal">Adicionar ao Google Agenda</button>
+      <button class="btn small" id="evIcs">Salvar no celular (.ics)</button></div>` : ""}
+    <div class="actions">
+      ${ev && !ro ? `<button class="btn danger" id="evDel" style="margin-right:auto">Excluir</button>` : ""}
+      <button class="btn ghost" id="evCancel">${ro ? "Fechar" : "Cancelar"}</button>
+      ${ro ? "" : `<button class="btn primary" id="evSave">Salvar</button>`}
+    </div>`, (m, close) => {
+    const syncTimes = () => m.querySelector("#evTimes").classList.toggle("hidden", m.querySelector("#evAll").checked);
+    m.querySelector("#evAll").onchange = syncTimes; syncTimes();
+    m.querySelector("#evCancel").onclick = close;
+    const read = () => ({
+      title: m.querySelector("#evTitle").value.trim(),
+      date: m.querySelector("#evDate").value,
+      allDay: m.querySelector("#evAll").checked,
+      start: m.querySelector("#evStart").value,
+      end: m.querySelector("#evEnd").value,
+      location: m.querySelector("#evLoc").value.trim(),
+      reminder: Number(m.querySelector("#evRem").value),
+      notes: m.querySelector("#evNotes").value.trim(),
+    });
+    if (ev) {
+      m.querySelector("#evGcal").onclick = () => window.open(gcalUrl({ ...ev, ...read() }), "_blank");
+      m.querySelector("#evIcs").onclick = () => downloadIcs({ ...ev, ...read() });
+    }
+    if (ro) return;
+    m.querySelector("#evSave").onclick = async () => {
+      const d = read();
+      if (!d.title) { toast("Dê um título ao evento."); return; }
+      if (!d.date) { toast("Escolha a data."); return; }
+      if (!d.allDay && !d.start) { toast("Informe a hora de início."); return; }
+      try {
+        if (ev) await updateDoc(doc(db, "groups", ev.calId, "events", ev.id), { ...d, updatedAt: serverTimestamp() });
+        else {
+          const calId = m.querySelector("#evCal").value;
+          await addDoc(collection(db, "groups", calId, "events"), { ...d, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
+        }
+        S.selDay = d.date;
+        const dd = parseYmd(d.date);
+        if (dd.getMonth() !== S.month.getMonth() || dd.getFullYear() !== S.month.getFullYear()) { S.month = new Date(dd.getFullYear(), dd.getMonth(), 1); subscribeEvents(); }
+        close(); renderAgenda();
+        if (d.reminder >= 0 && "Notification" in window && Notification.permission === "default") toast("Toque no sininho lá em cima para ativar os lembretes.", 3500);
+      } catch (e) { toast(errMsg(e)); }
+    };
+    if (ev) m.querySelector("#evDel").onclick = async () => {
+      if (!(await confirmBox(`Excluir "${ev.title}"?`, "Excluir"))) return;
+      try { await deleteDoc(doc(db, "groups", ev.calId, "events", ev.id)); close(); } catch (e) { toast(errMsg(e)); }
+    };
+  });
+}
+
+function evDates(e) {
+  if (e.allDay) {
+    const d = parseYmd(e.date); const n = new Date(d); n.setDate(d.getDate() + 1);
+    return { s: e.date.replace(/-/g, ""), e: ymd(n).replace(/-/g, ""), allDay: true };
+  }
+  const st = (e.start || "09:00").replace(":", "") + "00";
+  let en = (e.end || e.start || "09:00").replace(":", "") + "00";
+  if (en <= st) { const [h, mi] = (e.start || "09:00").split(":").map(Number); en = pad((h + 1) % 24) + pad(mi) + "00"; }
+  const base = e.date.replace(/-/g, "");
+  return { s: base + "T" + st, e: base + "T" + en, allDay: false };
+}
+function gcalUrl(e) {
+  const d = evDates(e);
+  const p = new URLSearchParams({ action: "TEMPLATE", text: e.title, dates: `${d.s}/${d.e}`, details: e.notes || "", location: e.location || "", ctz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  return "https://calendar.google.com/calendar/render?" + p.toString();
+}
+function downloadIcs(e) {
+  const d = evDates(e);
+  const escI = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const now = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//App Familia//PT-BR", "BEGIN:VEVENT",
+    `UID:${e.id}@app-familia-sda`, `DTSTAMP:${now}`,
+    d.allDay ? `DTSTART;VALUE=DATE:${d.s}` : `DTSTART:${d.s}`,
+    d.allDay ? `DTEND;VALUE=DATE:${d.e}` : `DTEND:${d.e}`,
+    `SUMMARY:${escI(e.title)}`];
+  if (e.location) lines.push(`LOCATION:${escI(e.location)}`);
+  if (e.notes) lines.push(`DESCRIPTION:${escI(e.notes)}`);
+  if (e.reminder >= 0) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escI(e.title)}`, `TRIGGER:-PT${e.reminder}M`, "END:VALARM");
+  lines.push("END:VEVENT", "END:VCALENDAR");
+  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = (e.title || "evento").replace(/[^\w\- ]+/g, "") + ".ics";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// Lembretes enquanto o app está aberto
+function updateNotifBtn() {
+  const show = "Notification" in window && Notification.permission !== "granted";
+  $("btnNotif").classList.toggle("hidden", !show);
+}
+$("btnNotif").onclick = async () => {
+  if (!("Notification" in window)) { toast("Este navegador não mostra notificações. Use \"Salvar no celular\" nos eventos."); return; }
+  const p = await Notification.requestPermission();
+  toast(p === "granted" ? "Lembretes ativados enquanto o app estiver aberto." : "Notificações bloqueadas no navegador.");
+  updateNotifBtn();
+};
+function checkReminders() {
+  if (!S.user) return;
+  const now = Date.now();
+  const sent = JSON.parse(localStorage.getItem("af_sent") || "{}");
+  for (const e of visibleEvents()) {
+    if (!(e.reminder >= 0)) continue;
+    const [y, mo, d] = e.date.split("-").map(Number);
+    const [h, mi] = (e.allDay ? "08:00" : e.start || "09:00").split(":").map(Number);
+    const startAt = new Date(y, mo - 1, d, h, mi).getTime();
+    const fireAt = startAt - e.reminder * 60000;
+    const key = e.calId + "/" + e.id + "@" + e.date + (e.start || "");
+    if (now >= fireAt && now < startAt + 3600000 && !sent[key]) {
+      sent[key] = now;
+      const body = (e.allDay ? "Hoje" : e.start) + (e.location ? " · " + e.location : "");
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification("🔔 " + e.title, { body, tag: key }); } catch { toast("🔔 " + e.title + " — " + body, 6000); }
+      } else toast("🔔 " + e.title + " — " + body, 6000);
+    }
+  }
+  for (const k in sent) if (now - sent[k] > 7 * 86400000) delete sent[k];
+  localStorage.setItem("af_sent", JSON.stringify(sent));
+}
+setInterval(checkReminders, 30000);
+
+// ---------- Compras ----------
+let itemsSubId = null;
+function subscribeItems() {
+  if (itemsSubId === S.currentList) return;
+  itemsSubId = S.currentList;
+  S.unsub.items?.(); S.items = [];
+  if (!S.currentList) { renderCompras(); return; }
+  localStorage.setItem("af_list", S.currentList);
+  S.unsub.items = onSnapshot(collection(db, "groups", S.currentList, "items"), (snap) => {
+    S.items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderCompras();
+  }, (e) => console.warn(e));
+}
+function itemRow(it, editable) {
+  const img = it.photo || it.imageUrl;
+  const sub = [it.qty && it.qty !== 1 ? `${numStr(it.qty)} ${esc(it.unit || "")}` : (it.unit && it.unit !== "un" ? esc(it.unit) : ""), it.store ? esc(it.store) : ""].filter(Boolean).join(" · ");
+  const total = (Number(it.price) || 0) * (Number(it.qty) || 1);
+  return `<div class="item ${it.done ? "done" : ""}" data-item="${it.id}">
+    <button class="check" data-check="${it.id}" ${editable ? "" : "disabled"}>${it.done ? "✓" : ""}</button>
+    ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<div class="thumb">🛒</div>`}
+    <div class="grow"><div class="name">${esc(it.name)}</div>${sub ? `<div class="muted small">${sub}</div>` : ""}</div>
+    ${it.price ? `<div class="price">${money(total)}</div>` : ""}
+  </div>`;
+}
+function renderCompras() {
+  const ls = lists();
+  $("listChips").innerHTML = ls.map((l) => `<button class="chip ${l.id === S.currentList ? "on" : ""}" data-list="${l.id}"><span class="dot" style="background:${esc(l.color)}"></span>${esc(l.name)}</button>`).join("");
+  $("listChips").querySelectorAll("[data-list]").forEach((b) => b.onclick = () => { S.currentList = b.dataset.list; subscribeItems(); renderCompras(); });
+  const g = groupById(S.currentList);
+  $("listArea").classList.toggle("hidden", !g);
+  if (!g) return;
+  const editable = canEdit(g);
+  $("quickItem").disabled = !editable; $("btnAddQuick").disabled = !editable; $("btnScanQuick").disabled = !editable;
+  $("quickItem").placeholder = editable ? "Adicionar item…" : "Você é leitor nesta lista";
+  const pending = S.items.filter((i) => !i.done).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const done = S.items.filter((i) => i.done).sort((a, b) => (b.doneAt?.seconds || 0) - (a.doneAt?.seconds || 0));
+  $("itemsPending").innerHTML = pending.length ? pending.map((i) => itemRow(i, editable)).join("") : `<div class="empty">Lista vazia. Adicione itens acima ✍️</div>`;
+  $("itemsDone").innerHTML = done.length ? done.map((i) => itemRow(i, editable)).join("") : `<div class="empty small">Nenhum item comprado ainda.</div>`;
+  $("btnClearDone").classList.toggle("hidden", !done.length || !editable);
+  const sum = (arr) => arr.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
+  $("totPending").textContent = money(sum(pending));
+  $("totDone").textContent = money(sum(done));
+  document.querySelectorAll("#tab-compras [data-check]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); toggleDone(b.dataset.check); });
+  document.querySelectorAll("#tab-compras [data-item]").forEach((r) => r.onclick = () => { const it = S.items.find((x) => x.id === r.dataset.item); it && itemModal(it); });
+}
+async function toggleDone(id) {
+  const it = S.items.find((x) => x.id === id); if (!it) return;
+  const listId = S.currentList;
+  const nowDone = !it.done;
+  try {
+    await updateDoc(doc(db, "groups", listId, "items", id), { done: nowDone, doneAt: nowDone ? serverTimestamp() : null, doneByName: nowDone ? S.myName : null });
+    if (nowDone && Number(it.price) > 0) recordPrice(listId, it);
+  } catch (e) { toast(errMsg(e)); }
+}
+function recordPrice(listId, it) {
+  return addDoc(collection(db, "groups", listId, "prices"), {
+    key: priceKey(it), name: it.name, barcode: it.barcode || "", price: Number(it.price), unit: it.unit || "un",
+    store: it.store || "", date: serverTimestamp(), byName: S.myName,
+  }).catch((e) => console.warn(e));
+}
+async function addQuick() {
+  const name = $("quickItem").value.trim();
+  if (!name || !S.currentList) return;
+  $("quickItem").value = "";
+  const last = await lastPriceFor({ name });
+  try {
+    await addDoc(collection(db, "groups", S.currentList, "items"), {
+      name, qty: 1, unit: "un", price: last?.price || 0, store: last?.store || "", barcode: "", photo: "", imageUrl: "", notes: "",
+      done: false, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
+    });
+  } catch (e) { toast(errMsg(e)); }
+}
+$("btnAddQuick").onclick = addQuick;
+$("quickItem").addEventListener("keydown", (e) => { if (e.key === "Enter") addQuick(); });
+$("btnScanQuick").onclick = () => scanBarcode(async (code) => {
+  toast("Buscando produto…");
+  const p = await lookupBarcode(code);
+  const last = await lastPriceFor({ barcode: code, name: p?.name });
+  itemModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "", price: last?.price || 0, store: last?.store || "", notes: p?.brand ? "Marca: " + p.brand : "" });
+});
+$("btnClearDone").onclick = async () => {
+  const done = S.items.filter((i) => i.done);
+  if (!(await confirmBox(`Remover ${done.length} item(ns) comprado(s) da lista? O histórico de preços continua guardado.`, "Remover"))) return;
+  const b = writeBatch(db);
+  done.forEach((i) => b.delete(doc(db, "groups", S.currentList, "items", i.id)));
+  try { await b.commit(); } catch (e) { toast(errMsg(e)); }
+};
+
+async function getPrices(listId) {
+  const snap = await getDocs(collection(db, "groups", listId, "prices"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+async function lastPriceFor({ barcode, name }) {
+  if (!S.currentList) return null;
+  try {
+    const keys = [barcode ? "cb:" + barcode : null, name ? "n:" + normKey(name) : null].filter(Boolean);
+    if (!keys.length) return null;
+    const snap = await getDocs(query(collection(db, "groups", S.currentList, "prices"), where("key", "in", keys)));
+    const arr = snap.docs.map((d) => d.data()).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+    return arr[0] || null;
+  } catch { return null; }
+}
+
+function itemModal(it, prefill = {}) {
+  const g = groupById(S.currentList); if (!g) return;
+  const editable = canEdit(g);
+  const v = it || { name: "", qty: 1, unit: "un", price: 0, store: "", barcode: "", photo: "", imageUrl: "", notes: "", ...prefill };
+  let photo = v.photo || "";
+  const dis = editable ? "" : "disabled";
+  openModal(`
+    <h3>${it ? (editable ? "Editar item" : "Item") : "Novo item"}</h3>
+    <label class="f">Produto</label><input type="text" id="itName" value="${esc(v.name)}" ${dis}>
+    <div class="grid2">
+      <div><label class="f">Quantidade</label><input type="text" inputmode="decimal" id="itQty" value="${esc(numStr(v.qty || 1))}" ${dis}></div>
+      <div><label class="f">Unidade</label><select id="itUnit" ${dis}>${["un", "kg", "g", "L", "ml", "pct", "cx", "dz"].map((u) => `<option ${u === v.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
+      <div><label class="f">Preço (R$ por unidade)</label><input type="text" inputmode="decimal" id="itPrice" value="${esc(numStr(v.price))}" placeholder="0,00" ${dis}></div>
+      <div><label class="f">Loja / mercado</label><input type="text" id="itStore" value="${esc(v.store)}" list="storesDL" ${dis}></div>
+    </div>
+    <datalist id="storesDL"></datalist>
+    <label class="f">Código de barras</label>
+    <div class="row"><input type="text" inputmode="numeric" id="itBar" value="${esc(v.barcode)}" ${dis}>${editable ? `<button class="btn small" id="itScan">Ler</button>` : ""}</div>
+    <label class="f">Foto</label>
+    <img id="itPrev" class="photo-prev ${photo || v.imageUrl ? "" : "hidden"}" src="${esc(photo || v.imageUrl || "")}" alt="">
+    ${editable ? `<div class="row" style="margin-top:6px;gap:8px">
+      <label class="btn small" style="display:inline-block">📷 Tirar / escolher foto<input type="file" accept="image/*" id="itFile" class="hidden"></label>
+      <button class="btn small ghost ${photo ? "" : "hidden"}" id="itRmPhoto">Remover foto</button></div>` : ""}
+    <label class="f">Observação</label><textarea id="itNotes" rows="2" ${dis}>${esc(v.notes)}</textarea>
+    ${it?.createdByName ? `<p class="muted small">Adicionado por ${esc(it.createdByName)}${it.doneByName ? " · comprado por " + esc(it.doneByName) : ""}</p>` : ""}
+    <div class="section-title">Histórico de preços</div>
+    <div id="itHist" class="muted small">Carregando…</div>
+    <div class="actions">
+      ${it && editable ? `<button class="btn danger" id="itDel" style="margin-right:auto">Excluir</button>` : ""}
+      <button class="btn ghost" id="itCancel">${editable ? "Cancelar" : "Fechar"}</button>
+      ${editable ? `<button class="btn primary" id="itSave">Salvar</button>` : ""}
+    </div>`, async (m, close) => {
+    m.querySelector("#itCancel").onclick = close;
+    // Histórico
+    getPrices(S.currentList).then((all) => {
+      const stores = [...new Set(all.map((p) => p.store).filter(Boolean))];
+      m.querySelector("#storesDL").innerHTML = stores.map((s) => `<option value="${esc(s)}">`).join("");
+      const keys = new Set([v.barcode ? "cb:" + v.barcode : null, v.name ? "n:" + normKey(v.name) : null].filter(Boolean));
+      const hist = all.filter((p) => keys.has(p.key)).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+      if (!hist.length) { m.querySelector("#itHist").textContent = "Ainda sem compras registradas deste produto. O preço é guardado quando você marca o item como comprado."; return; }
+      const min = Math.min(...hist.map((h) => h.price));
+      m.querySelector("#itHist").innerHTML = `<table class="cmp"><tr><th>Data</th><th>Loja</th><th>Preço</th></tr>${hist.slice(0, 12).map((h) =>
+        `<tr><td>${h.date ? new Date(h.date.seconds * 1000).toLocaleDateString("pt-BR") : "-"}</td><td>${esc(h.store || "-")}</td><td class="price ${h.price === min ? "best" : ""}">${money(h.price)}</td></tr>`).join("")}</table>`;
+    }).catch(() => { m.querySelector("#itHist").textContent = "Não foi possível carregar o histórico."; });
+
+    if (!editable) return;
+    const prev = m.querySelector("#itPrev");
+    m.querySelector("#itFile").onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { photo = await compressImage(f); prev.src = photo; prev.classList.remove("hidden"); m.querySelector("#itRmPhoto").classList.remove("hidden"); }
+      catch (er) { toast(er.message); }
+    };
+    m.querySelector("#itRmPhoto").onclick = () => { photo = ""; prev.src = v.imageUrl || ""; prev.classList.toggle("hidden", !v.imageUrl); m.querySelector("#itRmPhoto").classList.add("hidden"); };
+    m.querySelector("#itScan").onclick = () => scanBarcode(async (code) => {
+      m.querySelector("#itBar").value = code;
+      const p = await lookupBarcode(code);
+      if (p) {
+        if (!m.querySelector("#itName").value.trim()) m.querySelector("#itName").value = p.name;
+        if (p.image && !photo) { v.imageUrl = p.image; prev.src = p.image; prev.classList.remove("hidden"); }
+        toast("Produto encontrado: " + p.name);
+      } else toast("Código lido, mas o produto não está na base. Preencha o nome.");
+    });
+    m.querySelector("#itSave").onclick = async () => {
+      const d = {
+        name: m.querySelector("#itName").value.trim(),
+        qty: toNum(m.querySelector("#itQty").value) || 1,
+        unit: m.querySelector("#itUnit").value,
+        price: toNum(m.querySelector("#itPrice").value),
+        store: m.querySelector("#itStore").value.trim(),
+        barcode: m.querySelector("#itBar").value.trim(),
+        notes: m.querySelector("#itNotes").value.trim(),
+        photo, imageUrl: v.imageUrl || "",
+      };
+      if (!d.name) { toast("Informe o nome do produto."); return; }
+      try {
+        if (it) {
+          await updateDoc(doc(db, "groups", S.currentList, "items", it.id), { ...d, updatedAt: serverTimestamp() });
+          if (it.done && d.price > 0 && (d.price !== Number(it.price) || d.store !== it.store)) recordPrice(S.currentList, d);
+        } else {
+          await addDoc(collection(db, "groups", S.currentList, "items"), { ...d, done: false, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
+        }
+        close();
+      } catch (e) { toast(errMsg(e)); }
+    };
+    if (it) m.querySelector("#itDel").onclick = async () => {
+      if (!(await confirmBox(`Excluir "${it.name}" da lista?`, "Excluir"))) return;
+      try { await deleteDoc(doc(db, "groups", S.currentList, "items", it.id)); close(); } catch (e) { toast(errMsg(e)); }
+    };
+  });
+}
+
+// Comparar preços
+$("btnCompare").onclick = async () => {
+  const g = groupById(S.currentList); if (!g) return;
+  let all = [];
+  try { all = await getPrices(S.currentList); } catch (e) { toast(errMsg(e)); return; }
+  const byKey = {};
+  for (const p of all) {
+    const k = (byKey[p.key] ||= { name: p.name, stores: {} });
+    const prevP = k.stores[p.store || "-"];
+    if (!prevP || (p.date?.seconds || 0) > (prevP.date?.seconds || 0)) k.stores[p.store || "-"] = p;
+  }
+  const stores = [...new Set(all.map((p) => p.store || "-"))].sort();
+  const render = (filter) => {
+    const rows = Object.values(byKey).filter((r) => normKey(r.name).includes(normKey(filter))).sort((a, b) => a.name.localeCompare(b.name));
+    if (!rows.length) return `<div class="empty">${all.length ? "Nada encontrado." : "Ainda não há preços registrados. Eles são guardados quando você marca um item com preço como comprado."}</div>`;
+    return `<div style="overflow-x:auto"><table class="cmp"><tr><th>Produto</th>${stores.map((s) => `<th>${esc(s)}</th>`).join("")}</tr>${rows.map((r) => {
+      const vals = stores.map((s) => r.stores[s]?.price).filter((x) => x != null);
+      const min = Math.min(...vals);
+      return `<tr><td>${esc(r.name)}</td>${stores.map((s) => { const p = r.stores[s]; return `<td class="price ${p && vals.length > 1 && p.price === min ? "best" : ""}">${p ? money(p.price) : "–"}</td>`; }).join("")}</tr>`;
+    }).join("")}</table></div><p class="muted small">Último preço pago em cada loja. Em verde, o mais barato.</p>`;
+  };
+  openModal(`<h3>Comparar preços · ${esc(g.name)}</h3>
+    <input type="search" id="cmpQ" placeholder="Buscar produto…" style="margin:8px 0">
+    <div id="cmpBody">${render("")}</div>
+    <div class="actions"><button class="btn primary" id="cmpClose">Fechar</button></div>`, (m, close) => {
+    m.querySelector("#cmpClose").onclick = close;
+    m.querySelector("#cmpQ").oninput = (e) => { m.querySelector("#cmpBody").innerHTML = render(e.target.value); };
+  });
+};
+
+// Código de barras
+async function lookupBarcode(code) {
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_pt,brands,quantity,image_front_small_url`);
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.status !== 1 || !j.product) return null;
+    const p = j.product;
+    const name = [p.product_name_pt || p.product_name, p.quantity].filter(Boolean).join(" ");
+    if (!name) return null;
+    return { name, brand: p.brands || "", image: p.image_front_small_url || "" };
+  } catch { return null; }
+}
+function scanBarcode(onCode) {
+  if (!window.Html5Qrcode) { toast("Leitor indisponível. Verifique a internet."); return; }
+  let scanner, done = false;
+  const close = openModal(`<h3>Aponte para o código de barras</h3>
+    <div id="reader"></div>
+    <label class="f">Ou digite o código</label>
+    <div class="row"><input type="text" inputmode="numeric" id="manualCode"><button class="btn primary" id="manualOk">OK</button></div>
+    <div class="actions"><button class="btn ghost" id="scClose">Cancelar</button></div>`, (m, close, bg) => {
+    const finish = (code) => { if (done) return; done = true; close(); onCode(code); };
+    m.querySelector("#scClose").onclick = close;
+    m.querySelector("#manualOk").onclick = () => { const c = m.querySelector("#manualCode").value.replace(/\D/g, ""); if (c) finish(c); };
+    bg.addEventListener("closing", () => { if (scanner) { try { scanner.stop().catch(() => {}); } catch {} } });
+    const F = window.Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode("reader", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF], verbose: false });
+    scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 260, height: 120 } },
+      (text) => finish(text.trim()), () => {})
+      .catch(() => { m.querySelector("#reader").innerHTML = `<div class="banner">Não consegui abrir a câmera. Permita o acesso à câmera ou digite o código abaixo.</div>`; scanner = null; });
+  });
+  return close;
+}
+
+// ---------- Família (grupos, convites, membros) ----------
+function groupCard(g) {
+  const role = myRole(g), owner = role === "owner";
+  const members = (g.memberIds || []).map((uid) => ({ uid, name: g.memberNames?.[uid] || "Sem nome", role: g.roles?.[uid] }));
+  return `<div class="card">
+    <div class="row"><span class="dot" style="background:${esc(g.color)};width:14px;height:14px"></span><b class="grow">${esc(g.name)}</b><span class="muted small">você: ${ROLE_LABEL[role] || role}</span></div>
+    <div style="margin-top:8px">${members.map((mb) => `<div class="member"><span class="grow">${esc(mb.name)}${mb.uid === S.user.uid ? " (você)" : ""}</span>
+      ${owner && mb.uid !== S.user.uid ? `<select data-role="${g.id}/${mb.uid}" style="width:auto;padding:4px 8px"><option value="editor" ${mb.role === "editor" ? "selected" : ""}>editor</option><option value="viewer" ${mb.role === "viewer" ? "selected" : ""}>leitor</option></select>
+        <button class="btn small danger" data-kick="${g.id}/${mb.uid}">Remover</button>` : `<span class="muted small">${ROLE_LABEL[mb.role] || ""}</span>`}</div>`).join("")}
+      ${(g.inviteEmails || []).map((em) => `<div class="member muted"><span class="grow">✉️ ${esc(em)} (convidado)</span>${owner ? `<button class="btn small ghost" data-uninv="${g.id}/${esc(em)}">Cancelar</button>` : ""}</div>`).join("")}
+    </div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      ${owner ? `<button class="btn small" data-invite="${g.id}">+ Convidar</button><button class="btn small ghost" data-edit="${g.id}">Editar</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
+    </div></div>`;
+}
+function renderFamilia() {
+  const inv = S.invites;
+  $("invBadge").textContent = inv.length; $("invBadge").classList.toggle("hidden", !inv.length);
+  $("invitesArea").innerHTML = inv.length ? `<div class="section-title">Convites para você</div>` + inv.map((g) => `
+    <div class="card" style="border-color:var(--brand)">
+      <div><b>${esc(g.name)}</b> <span class="muted small">(${g.type === "calendar" ? "calendário" : "lista de compras"})</span></div>
+      <div class="muted small">de ${esc(g.memberNames?.[g.ownerId] || "alguém")}</div>
+      <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary small" data-acc="${g.id}">Aceitar</button><button class="btn ghost small" data-dec="${g.id}">Recusar</button></div>
+    </div>`).join("") : "";
+  $("groupsCal").innerHTML = calendars().map(groupCard).join("") || `<div class="empty small">Nenhum calendário.</div>`;
+  $("groupsList").innerHTML = lists().map(groupCard).join("") || `<div class="empty small">Nenhuma lista.</div>`;
+  const root = $("tab-familia");
+  root.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => acceptInvite(b.dataset.acc));
+  root.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => declineInvite(b.dataset.dec));
+  root.querySelectorAll("[data-invite]").forEach((b) => b.onclick = () => inviteModal(groupById(b.dataset.invite)));
+  root.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => groupModal(groupById(b.dataset.edit)));
+  root.querySelectorAll("[data-leave]").forEach((b) => b.onclick = async () => {
+    const g = groupById(b.dataset.leave);
+    if (!(await confirmBox(`Sair de "${g.name}"? Você deixará de ver o conteúdo.`, "Sair"))) return;
+    try { await updateDoc(doc(db, "groups", g.id), { memberIds: arrayRemove(S.user.uid), [`roles.${S.user.uid}`]: deleteField(), [`memberNames.${S.user.uid}`]: deleteField() }); }
+    catch (e) { toast(errMsg(e)); }
+  });
+  root.querySelectorAll("[data-kick]").forEach((b) => b.onclick = async () => {
+    const [gid, uid] = b.dataset.kick.split("/"); const g = groupById(gid);
+    if (!(await confirmBox(`Remover ${g.memberNames?.[uid] || "esta pessoa"} de "${g.name}"?`, "Remover"))) return;
+    try { await updateDoc(doc(db, "groups", gid), { memberIds: arrayRemove(uid), [`roles.${uid}`]: deleteField(), [`memberNames.${uid}`]: deleteField() }); }
+    catch (e) { toast(errMsg(e)); }
+  });
+  root.querySelectorAll("[data-role]").forEach((s) => s.onchange = async () => {
+    const [gid, uid] = s.dataset.role.split("/");
+    try { await updateDoc(doc(db, "groups", gid), { [`roles.${uid}`]: s.value }); toast("Permissão alterada."); } catch (e) { toast(errMsg(e)); }
+  });
+  root.querySelectorAll("[data-uninv]").forEach((b) => b.onclick = async () => {
+    const i = b.dataset.uninv.indexOf("/"); const gid = b.dataset.uninv.slice(0, i), em = b.dataset.uninv.slice(i + 1);
+    try { await updateDoc(doc(db, "groups", gid), { inviteEmails: arrayRemove(em) }); } catch (e) { toast(errMsg(e)); }
+  });
+}
+async function acceptInvite(gid) {
+  const uid = S.user.uid;
+  try {
+    await updateDoc(doc(db, "groups", gid), { memberIds: arrayUnion(uid), [`roles.${uid}`]: "editor", [`memberNames.${uid}`]: S.myName, inviteEmails: arrayRemove(S.myEmail) });
+    toast("Convite aceito!");
+  } catch (e) { toast(errMsg(e)); }
+}
+async function declineInvite(gid) {
+  if (!(await confirmBox("Recusar este convite?", "Recusar"))) return;
+  try { await updateDoc(doc(db, "groups", gid), { inviteEmails: arrayRemove(S.myEmail) }); } catch (e) { toast(errMsg(e)); }
+}
+function inviteModal(g) {
+  openModal(`<h3>Convidar para "${esc(g.name)}"</h3>
+    <p class="muted small">Digite o e-mail que a pessoa usa para entrar no app (de preferência a conta Google dela). Quando ela entrar, verá o convite na aba Família.</p>
+    <label class="f">E-mail</label><input type="email" id="invEmail" autocomplete="off">
+    <div class="actions"><button class="btn ghost" id="invC">Cancelar</button><button class="btn primary" id="invOk">Convidar</button></div>`, (m, close) => {
+    m.querySelector("#invC").onclick = close;
+    m.querySelector("#invOk").onclick = async () => {
+      const em = m.querySelector("#invEmail").value.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast("E-mail inválido."); return; }
+      if (em === S.myEmail) { toast("Esse é o seu próprio e-mail."); return; }
+      try {
+        await updateDoc(doc(db, "groups", g.id), { inviteEmails: arrayUnion(em) });
+        close();
+        const link = location.origin + location.pathname;
+        const msg = `Oi! Te convidei para "${g.name}" no App Família. Entre por aqui com o e-mail ${em}: ${link}`;
+        if (navigator.share) navigator.share({ text: msg }).catch(() => {});
+        else { navigator.clipboard?.writeText(msg); toast("Convite criado. Mensagem copiada para enviar no WhatsApp.", 4000); }
+      } catch (e) { toast(errMsg(e)); }
+    };
+  });
+}
+function groupModal(g, type) {
+  const isNew = !g;
+  type = g?.type || type;
+  let color = g?.color || COLORS[(S.groups.length) % COLORS.length];
+  openModal(`<h3>${isNew ? (type === "calendar" ? "Novo calendário" : "Nova lista") : "Editar " + (type === "calendar" ? "calendário" : "lista")}</h3>
+    <label class="f">Nome</label><input type="text" id="gName" value="${esc(g?.name || "")}" placeholder="${type === "calendar" ? "Ex.: Família, Igreja, Escola" : "Ex.: Mercado, Farmácia"}">
+    <label class="f">Cor</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === color ? "on" : ""}" data-c="${c}" style="background:${c}"></button>`).join("")}</div>
+    <div class="actions">
+      ${!isNew ? `<button class="btn danger" id="gDel" style="margin-right:auto">Excluir</button>` : ""}
+      <button class="btn ghost" id="gC">Cancelar</button><button class="btn primary" id="gOk">Salvar</button></div>`, (m, close) => {
+    m.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { color = b.dataset.c; m.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b)); });
+    m.querySelector("#gC").onclick = close;
+    m.querySelector("#gOk").onclick = async () => {
+      const name = m.querySelector("#gName").value.trim();
+      if (!name) { toast("Dê um nome."); return; }
+      try {
+        if (isNew) await createGroup(type, name, color); else await updateDoc(doc(db, "groups", g.id), { name, color });
+        close();
+      } catch (e) { toast(errMsg(e)); }
+    };
+    if (!isNew) m.querySelector("#gDel").onclick = async () => {
+      if (!(await confirmBox(`Excluir "${g.name}" para todos os membros? ${type === "calendar" ? "Os eventos" : "Os itens"} deixarão de aparecer.`, "Excluir"))) return;
+      try {
+        const subs = type === "calendar" ? ["events"] : ["items", "prices"];
+        for (const s of subs) {
+          const snap = await getDocs(collection(db, "groups", g.id, s));
+          for (let i = 0; i < snap.docs.length; i += 400) {
+            const b = writeBatch(db);
+            snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+            await b.commit();
+          }
+        }
+        await deleteDoc(doc(db, "groups", g.id));
+        close();
+      } catch (e) { toast(errMsg(e)); }
+    };
+  });
+}
+$("btnNewCal").onclick = () => groupModal(null, "calendar");
+$("btnNewList").onclick = () => groupModal(null, "list");
+
+// ---------- Navegação ----------
+const TITLES = { agenda: "Agenda", compras: "Compras", familia: "Família" };
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  ["agenda", "compras", "familia"].forEach((x) => $("tab-" + x).classList.toggle("hidden", x !== t));
+  $("pageTitle").textContent = TITLES[t];
+  $("fab").classList.toggle("hidden", t === "familia");
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav.tabs button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
+$("fab").onclick = () => {
+  if (S.tab === "agenda") eventModal(null);
+  else if (S.tab === "compras") { const g = groupById(S.currentList); if (g && canEdit(g)) itemModal(null); else toast(g ? "Você é leitor nesta lista." : "Crie uma lista na aba Família."); }
+};
+function renderAll() { renderAgenda(); renderCompras(); renderFamilia(); updateNotifBtn(); }
+</script>
+</body>
+</html>
