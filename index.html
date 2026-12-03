@@ -471,10 +471,11 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.6.1";
-const APP_BUILD = "02/12/2026 23:56";
+const APP_VERSION = "1.6.2";
+const APP_BUILD = "02/12/2026 23:58";
 const CHANGELOG = [
-  { v: "1.6.1", d: APP_BUILD, items: ["iPhone: a exportação abre direto o convite do Calendário (\"Adicionar todos\"), com instruções passo a passo"] },
+  { v: "1.6.2", d: APP_BUILD, items: ["Aviso corrigido na exportação: é uma cópia avulsa (não apaga excluídos e pode duplicar se exportar de novo)"] },
+  { v: "1.6.1", d: "02/12/2026 23:56", items: ["iPhone: a exportação abre direto o convite do Calendário (\"Adicionar todos\"), com instruções passo a passo"] },
   { v: "1.6.0", d: "02/12/2026 23:53", items: [
     "Exportar agenda: envia vários eventos de uma vez para o📱 Calendário do iPhone ou para o Google Agenda, com lembretes",
     "Escolha quais calendários e o período (de hoje em diante, 3 meses, 12 meses ou tudo)",
@@ -1162,7 +1163,7 @@ function exportModal() {
       <b>iPhone (use o Safari):</b> toque em <b>📱 Calendário do iPhone</b> → no aviso, toque em <b>Permitir</b> ou <b>Ver</b> → aparece a lista de eventos → toque em <b>Adicionar todos</b> → escolha o calendário → <b>OK</b>. Se o arquivo for para <b>Downloads</b>, abra o app <b>Arquivos</b> → Downloads → toque no arquivo → Adicionar todos.<br>
       <b>Google Agenda:</b> o app baixa o arquivo e abre a página de importação do Google. Lá: <b>Selecionar arquivo do computador</b> → escolha o arquivo baixado → escolha a agenda → <b>Importar</b>. Pelo celular, abra no navegador em <b>modo computador</b> (o app do Google Agenda não importa arquivos).
     </div>
-    <p class="muted small">É uma cópia: o que mudar depois no App Família não muda sozinho lá. Exporte de novo quando quiser atualizar (eventos repetidos são reconhecidos e não duplicam no iPhone).</p>
+    <p class="muted small"><b>Atenção:</b> é uma cópia avulsa. Alterações e exclusões feitas depois no App Família <b>não</b> passam para lá, e exportar de novo os mesmos eventos pode <b>duplicá-los</b>. Para mandar só os novos, escolha um período que comece depois da última exportação.</p>
     <div class="actions"><button class="btn ghost" id="xClose">Fechar</button></div>`, (m, close) => {
     m.querySelector("#xClose").onclick = close;
     const collect = async () => {
