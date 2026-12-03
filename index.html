@@ -340,6 +340,7 @@
       <div id="dayEvents"></div>
       <div class="section-title">Próximos 30 dias</div>
       <div id="upcoming"></div>
+      <button class="btn block" id="btnExport" style="margin-top:6px">📤 Exportar para Google Agenda / iPhone</button>
     </div>
 
     <!-- COMPRAS -->
@@ -470,10 +471,15 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.5.1";
-const APP_BUILD = "02/12/2026 23:51";
+const APP_VERSION = "1.6.0";
+const APP_BUILD = "02/12/2026 23:53";
 const CHANGELOG = [
-  { v: "1.5.1", d: APP_BUILD, items: [
+  { v: "1.6.0", d: APP_BUILD, items: [
+    "Exportar agenda: envia vários eventos de uma vez para o📱 Calendário do iPhone ou para o Google Agenda, com lembretes",
+    "Escolha quais calendários e o período (de hoje em diante, 3 meses, 12 meses ou tudo)",
+    "Cada evento também tem os botões Google Agenda e📱 Calendário do iPhone",
+  ] },
+  { v: "1.5.1", d: "02/12/2026 23:51", items: [
     "Cabeçalho fixo no topo: não rola mais junto com a tela",
     "Calendários (Agenda) e listas (Compras e Estoque) agora ficam no cabeçalho, ao lado do título",
   ] },
@@ -560,7 +566,7 @@ const ACTION_LABEL = {
   acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
   item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
   estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
-  ia_foto: "identificou produto pela foto", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
+  ia_foto: "identificou produto pela foto", agenda_exportada: "exportou a agenda", usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
 };
 
 // ---------- Ícones ----------
@@ -1002,6 +1008,7 @@ $("prevM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.g
 $("nextM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + 1, 1); subscribeEvents(); renderAgenda(); };
 $("todayBtn").onclick = () => { const t = new Date(); S.month = new Date(t.getFullYear(), t.getMonth(), 1); S.selDay = ymd(t); subscribeEvents(); renderAgenda(); };
 $("addDayBtn").onclick = () => eventModal(null);
+$("btnExport").onclick = () => exportModal();
 
 function eventModal(ev) {
   const editable = calendars().filter(canEdit);
@@ -1029,7 +1036,7 @@ function eventModal(ev) {
     ${ev?.createdByName ? `<p class="muted small">Criado por ${esc(ev.createdByName)}</p>` : ""}
     ${ev ? `<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
       <button class="btn small" id="evGcal">📅 Google Agenda</button>
-      <button class="btn small" id="evIcs">📲 Salvar no celular</button></div>` : ""}
+      <button class="btn small" id="evIcs">📱 Calendário do iPhone</button></div>` : ""}
     <div class="actions">
       ${ev && !ro ? `<button class="btn danger" id="evDel" style="margin-right:auto">Excluir</button>` : ""}
       <button class="btn ghost" id="evCancel">${ro ? "Fechar" : "Cancelar"}</button>
@@ -1087,20 +1094,107 @@ function gcalUrl(e) {
   const p = new URLSearchParams({ action: "TEMPLATE", text: e.title, dates: `${d.s}/${d.e}`, details: e.notes || "", location: e.location || "", ctz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   return "https://calendar.google.com/calendar/render?" + p.toString();
 }
-function downloadIcs(e) {
-  const d = evDates(e);
-  const escI = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+// ---------- Exportar para Google Agenda / iPhone (arquivo .ics) ----------
+const escI = (x) => String(x || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+function foldIcs(line) { // linhas de no máx. 75 caracteres (padrão do calendário)
+  const out = []; let l = line;
+  while (l.length > 74) { out.push(l.slice(0, 74)); l = " " + l.slice(74); }
+  out.push(l); return out.join("\r\n");
+}
+function buildIcs(events, calName) {
   const now = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//App Familia//PT-BR", "BEGIN:VEVENT", `UID:${e.id}@app-familia-sda`, `DTSTAMP:${now}`,
-    d.allDay ? `DTSTART;VALUE=DATE:${d.s}` : `DTSTART:${d.s}`, d.allDay ? `DTEND;VALUE=DATE:${d.e}` : `DTEND:${d.e}`, `SUMMARY:${escI(e.title)}`];
-  if (e.location) lines.push(`LOCATION:${escI(e.location)}`);
-  if (e.notes) lines.push(`DESCRIPTION:${escI(e.notes)}`);
-  if (e.reminder >= 0) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escI(e.title)}`, `TRIGGER:-PT${e.reminder}M`, "END:VALARM");
-  lines.push("END:VEVENT", "END:VCALENDAR");
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//App Familia//PT-BR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+  if (calName) L.push(`X-WR-CALNAME:${escI(calName)}`);
+  L.push(`X-WR-TIMEZONE:${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
+  for (const e of events) {
+    const d = evDates(e);
+    L.push("BEGIN:VEVENT", `UID:${e.id}@app-familia-sda`, `DTSTAMP:${now}`,
+      d.allDay ? `DTSTART;VALUE=DATE:${d.s}` : `DTSTART:${d.s}`, d.allDay ? `DTEND;VALUE=DATE:${d.e}` : `DTEND:${d.e}`, `SUMMARY:${escI(e.title)}`);
+    if (e.location) L.push(`LOCATION:${escI(e.location)}`);
+    const desc = [e.notes, e.calName ? "Calendário: " + e.calName : ""].filter(Boolean).join("\n");
+    if (desc) L.push(`DESCRIPTION:${escI(desc)}`);
+    if (e.reminder >= 0) L.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escI(e.title)}`, `TRIGGER:-PT${e.reminder}M`, "END:VALARM");
+    L.push("END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.map(foldIcs).join("\r\n");
+}
+function saveIcs(text, filename) {
+  const blob = new Blob([text], { type: "text/calendar;charset=utf-8" });
+  const file = new File([blob], filename, { type: "text/calendar" });
+  // No celular, abre o "Compartilhar/Abrir com" (iPhone: Calendário; Android: Google Agenda)
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/.test(navigator.userAgent)) {
+    return navigator.share({ files: [file], title: filename }).catch(() => downloadBlob(blob, filename));
+  }
+  downloadBlob(blob, filename);
+}
+function downloadBlob(blob, filename) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar" }));
-  a.download = (e.title || "evento").replace(/[^\w\- ]+/g, "") + ".ics";
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function downloadIcs(e) {
+  saveIcs(buildIcs([e]), (e.title || "evento").replace(/[^\wÀ-ú\- ]+/g, "").trim() + ".ics");
+}
+function exportModal() {
+  const cals = calendars();
+  if (!cals.length) return toast("Nenhum calendário para exportar.");
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  openModal(`<h3>📤 Exportar agenda</h3>
+    <p class="muted small" style="margin:0">Copia os eventos para o Google Agenda ou para o📱 Calendário do iPhone, com os lembretes.</p>
+    <label class="f">Calendários</label>
+    <div>${cals.map((c) => `<label class="row" style="padding:6px 0;gap:10px"><input type="checkbox" data-xc="${c.id}" ${S.hiddenCals.has(c.id) ? "" : "checked"} style="width:20px;height:20px"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</label>`).join("")}</div>
+    <label class="f">Período</label>
+    <select id="xPer">
+      <option value="future">De hoje em diante</option>
+      <option value="3">Próximos 3 meses</option>
+      <option value="12">Próximos 12 meses</option>
+      <option value="all">Tudo (inclusive passados)</option>
+    </select>
+    <div style="display:grid;gap:10px;margin-top:18px">
+      <button class="btn ${isIOS ? "primary" : ""} block" id="xIos">📱 Calendário do iPhone / iPad</button>
+      <button class="btn ${isIOS ? "" : "primary"} block" id="xGoogle">📅 Google Agenda</button>
+    </div>
+    <div class="dica" id="xHelp" style="margin-top:14px">
+      <b>iPhone:</b> toque no botão do iPhone, escolha <b>Calendário</b> (ou abra o arquivo baixado) e toque em <b>Adicionar todos</b>.<br>
+      <b>Google Agenda:</b> o app baixa o arquivo e abre a página de importação do Google. Lá: <b>Selecionar arquivo do computador</b> → escolha o arquivo baixado → escolha a agenda → <b>Importar</b>. Pelo celular, abra no navegador em <b>modo computador</b> (o app do Google Agenda não importa arquivos).
+    </div>
+    <p class="muted small">É uma cópia: o que mudar depois no App Família não muda sozinho lá. Exporte de novo quando quiser atualizar (eventos repetidos são reconhecidos e não duplicam no iPhone).</p>
+    <div class="actions"><button class="btn ghost" id="xClose">Fechar</button></div>`, (m, close) => {
+    m.querySelector("#xClose").onclick = close;
+    const collect = async () => {
+      const ids = [...m.querySelectorAll("[data-xc]:checked")].map((i) => i.dataset.xc);
+      if (!ids.length) { toast("Escolha pelo menos um calendário."); return null; }
+      const per = m.querySelector("#xPer").value, today = ymd(new Date());
+      const until = per === "3" ? ymd(addDays(new Date(), 92)) : per === "12" ? ymd(addDays(new Date(), 366)) : null;
+      const all = [];
+      for (const id of ids) {
+        const c = groupById(id);
+        let q = collection(db, "groups", id, "events");
+        if (per !== "all") q = until ? query(q, where("date", ">=", today), where("date", "<=", until)) : query(q, where("date", ">=", today));
+        const snap = await getDocs(q);
+        snap.docs.forEach((d) => all.push({ id: d.id, ...d.data(), calName: c?.name || "" }));
+      }
+      all.sort(evSort);
+      if (!all.length) { toast("Nenhum evento nesse período."); return null; }
+      const name = ids.length === 1 ? groupById(ids[0])?.name || "Agenda" : "App Família";
+      return { ics: buildIcs(all, name), file: `${name.replace(/[^\wÀ-ú\- ]+/g, "").trim() || "agenda"}.ics`, n: all.length };
+    };
+    m.querySelector("#xIos").onclick = async () => {
+      try { const r = await collect(); if (!r) return; saveIcs(r.ics, r.file); logAction("agenda_exportada", `${r.n} evento(s) · iPhone`); toast(`${r.n} evento(s) prontos para o Calendário.`, 3500); }
+      catch (e) { toast(errMsg(e)); }
+    };
+    m.querySelector("#xGoogle").onclick = async () => {
+      try {
+        const r = await collect(); if (!r) return;
+        downloadBlob(new Blob([r.ics], { type: "text/calendar;charset=utf-8" }), r.file);
+        logAction("agenda_exportada", `${r.n} evento(s) · Google`);
+        toast(`Arquivo com ${r.n} evento(s) baixado. Abrindo a importação do Google Agenda…`, 4500);
+        setTimeout(() => window.open("https://calendar.google.com/calendar/u/0/r/settings/export", "_blank"), 900);
+      } catch (e) { toast(errMsg(e)); }
+    };
+  });
 }
 // Lembretes enquanto o app está aberto
 function updateNotifBtn() { $("btnNotif").classList.toggle("hidden", !("Notification" in window) || Notification.permission === "granted"); }
@@ -2183,7 +2277,7 @@ document.addEventListener("click", async (e) => {
         <li>Role a lista e toque em <b>\u201cAdicionar à Tela de Início\u201d</b>.</li>
         <li>Toque em <b>\u201cAdicionar\u201d</b>. Pronto: o ícone <b>Família</b> aparece na tela do celular.</li>
       </ol>
-      <p class="dica">Os lembretes da agenda funcionam com o app aberto. Para receber o alarme no iPhone, use \u201cSalvar no celular\u201d em cada evento.</p>
+      <p class="dica">Os lembretes da agenda funcionam com o app aberto. Para receber o alarme no iPhone, use \u201cCalendário do iPhone\u201d no evento ou \u201cExportar\u201d na Agenda.</p>
       <div class="actions"><button class="btn primary" data-close>Entendi</button></div>`, bindInstModal);
   }
 });
