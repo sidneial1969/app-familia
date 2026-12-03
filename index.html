@@ -455,10 +455,11 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.4.3";
-const APP_BUILD = "02/12/2026 23:41";
+const APP_VERSION = "1.4.4";
+const APP_BUILD = "02/12/2026 23:44";
 const CHANGELOG = [
-  { v: "1.4.3", d: APP_BUILD, items: [
+  { v: "1.4.4", d: APP_BUILD, items: ["Proteção App Check (reCAPTCHA) na identificação por foto: só o App Família pode usar a IA"] },
+  { v: "1.4.3", d: "02/12/2026 23:41", items: [
     "Estoque: botão \"✏️ Editar itens\" no topo; só nele aparecem o − e o +",
     "Botões do estoque reorganizados: Ler código, Editar itens e Novo, sem aperto",
     "Atualizações chegam na hora: o app busca a versão nova sempre que é aberto",
@@ -515,6 +516,11 @@ const firebaseConfig = {
 };
 const SUPER_ADMIN_UID = "fc8n8JgSaJToe3Jq1xzjfgnvQlo2";
 const fbApp = initializeApp(firebaseConfig);
+// Proteção App Check (Google Cloud Fraud Defense / reCAPTCHA Enterprise): só o app verdadeiro usa a IA
+const RECAPTCHA_SITE_KEY = "6LfDET4uAAAAAIBzBKDoz_ubXookU1asBrdhcyRJ";
+const appCheckReady = (location.protocol === "https:" ? import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js").then((ac) => {
+  ac.initializeAppCheck(fbApp, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+}) : Promise.resolve()).catch((e) => console.warn("App Check", e));
 const auth = getAuth(fbApp);
 auth.languageCode = "pt-BR";
 let db;
@@ -1619,15 +1625,10 @@ async function lookupBarcode(code) {
 }
 // ---------- Identificação pela foto (IA Gemini via Firebase AI Logic) ----------
 const AI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
-const RECAPTCHA_SITE_KEY = ""; // App Check (reCAPTCHA v3): preenchido na configuração
-let aiMods = null, appCheckOn = false;
+let aiMods = null;
 async function aiModel(name) {
   if (!aiMods) aiMods = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js");
-  if (RECAPTCHA_SITE_KEY && !appCheckOn) {
-    const ac = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js");
-    ac.initializeAppCheck(fbApp, { provider: new ac.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
-    appCheckOn = true;
-  }
+  await appCheckReady;
   const ai = aiMods.getAI(fbApp, { backend: new aiMods.GoogleAIBackend() });
   return aiMods.getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: "application/json", temperature: 0.1 } });
 }
