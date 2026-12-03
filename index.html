@@ -42,7 +42,7 @@
   header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
   .top-in { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 18px 10px; display: flex; align-items: center; gap: 12px; }
   .top-title { flex: 1; min-width: 0; }
-  .top-title .eyebrow { font-size: 12.5px; color: var(--muted); text-transform: capitalize; }
+  .top-title .eyebrow { font-size: 12.5px; color: var(--muted); }
   .top-title h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; line-height: 1.15; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; overflow: hidden; border: 0; padding: 0; cursor: pointer; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -408,7 +408,7 @@ import {
 // VERSÃO — atualize a cada publicação
 // =====================================================================
 const APP_VERSION = "1.1.0";
-const APP_BUILD = "02/12/2026 21:17";
+const APP_BUILD = "02/12/2026 21:19";
 const CHANGELOG = [
   { v: "1.1.0", d: APP_BUILD, items: [
     "Novo visual em todas as telas",
@@ -690,7 +690,8 @@ onAuthStateChanged(auth, async (user) => {
   $("meName").textContent = S.myName; $("meEmail").textContent = user.email || "";
   $("meAvatar").innerHTML = user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : esc(initials(S.myName));
   $("meAvatar2").innerHTML = $("meAvatar").innerHTML;
-  $("todayLbl").textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const tl = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  $("todayLbl").textContent = tl.charAt(0).toUpperCase() + tl.slice(1);
 
   // Perfil de uso
   const meRef = doc(db, "users", user.uid);
