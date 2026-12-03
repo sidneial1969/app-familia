@@ -3,106 +3,220 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#e8603c">
+<meta name="theme-color" content="#f4f5f9">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Família">
 <title>App Família</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e8603c'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235b63e6'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M50 74 26 51a13 13 0 0 1 24-17 13 13 0 0 1 24 17Z' fill='white'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%235b63e6'/%3E%3Cpath d='M50 74 26 51a13 13 0 0 1 24-17 13 13 0 0 1 24 17Z' fill='white'/%3E%3C/svg%3E">
+<script>
+  // Aplica o tema antes de desenhar a tela (evita "piscar")
+  (function () {
+    var t = localStorage.getItem("af_theme") || "auto";
+    var dark = t === "dark" || (t === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
 <style>
-  :root {
-    --bg: #f6f3ef; --card: #ffffff; --ink: #24201c; --muted: #7a7068; --line: #e6dfd7;
-    --brand: #e8603c; --brand-ink: #ffffff; --ok: #2f9e6b; --danger: #d23c3c; --soft: #fbeee8;
-    --radius: 14px; --shadow: 0 1px 3px rgba(0,0,0,.08);
+  :root, [data-theme="light"] {
+    --bg: #f4f5f9; --bg2: #eceef5; --card: #ffffff; --ink: #171a2b; --ink2: #3b4054; --muted: #6c7184; --line: #e6e8f0;
+    --brand: #5b63e6; --brand2: #8b5cf6; --brand-ink: #fff; --soft: #eef0fe; --soft-ink: #4950d6;
+    --ok: #16a06a; --ok-soft: #e3f6ee; --warn: #d98a06; --warn-soft: #fdf3dc; --danger: #e0473f; --danger-soft: #fde9e8;
+    --shadow: 0 1px 2px rgba(23,26,43,.04), 0 4px 16px rgba(23,26,43,.06);
+    --radius: 18px; --nav: rgba(255,255,255,.92);
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #171513; --card: #221f1c; --ink: #f1ece6; --muted: #a59a90; --line: #35302b; --soft: #3a2820; --shadow: none; }
+  [data-theme="dark"] {
+    --bg: #0d0f15; --bg2: #151823; --card: #171a24; --ink: #eceef6; --ink2: #c7cbdb; --muted: #8e94a8; --line: #252a37;
+    --brand: #7c84ff; --brand2: #a78bfa; --soft: #1f2340; --soft-ink: #a9aeff;
+    --ok: #34c88a; --ok-soft: #14302a; --warn: #f0b23a; --warn-soft: #33290f; --danger: #ff6b63; --danger-soft: #3a1d1d;
+    --shadow: 0 1px 2px rgba(0,0,0,.3); --nav: rgba(23,26,36,.92);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased; }
   button, input, select, textarea { font: inherit; color: inherit; }
   .hidden { display: none !important; }
-  header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: calc(env(safe-area-inset-top) + 12px) 16px 8px; display: flex; align-items: center; gap: 10px; }
-  header.top h1 { font-size: 22px; margin: 0; flex: 1; }
-  main { padding: 0 16px calc(90px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
-  nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-  nav.tabs button { flex: 1; border: 0; background: none; padding: 10px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); cursor: pointer; }
-  nav.tabs button svg { width: 24px; height: 24px; }
-  nav.tabs button.on { color: var(--brand); }
-  .badge { background: var(--danger); color: #fff; border-radius: 10px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
-  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); padding: 14px; margin-bottom: 12px; }
-  .btn { border: 0; border-radius: 10px; padding: 10px 14px; background: var(--soft); color: var(--brand); font-weight: 600; cursor: pointer; }
-  .btn.primary { background: var(--brand); color: var(--brand-ink); }
-  .btn.danger { background: transparent; color: var(--danger); }
+  svg { flex: none; }
+
+  /* ---------- Estrutura ---------- */
+  header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .top-in { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 18px 10px; display: flex; align-items: center; gap: 12px; }
+  .top-title { flex: 1; min-width: 0; }
+  .top-title .eyebrow { font-size: 12.5px; color: var(--muted); text-transform: capitalize; }
+  .top-title h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; line-height: 1.15; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; overflow: hidden; border: 0; padding: 0; cursor: pointer; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar.sm { width: 30px; height: 30px; font-size: 12px; }
+  .round-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink2); position: relative; }
+  .round-btn svg { width: 20px; height: 20px; }
+  main { max-width: 680px; margin: 0 auto; padding: 4px 18px calc(110px + env(safe-area-inset-bottom)); }
+
+  nav.tabs { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(560px, calc(100% - 20px)); display: flex; gap: 2px; padding: 6px; background: var(--nav); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.12); }
+  nav.tabs button { flex: 1; border: 0; background: none; padding: 7px 0 5px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; position: relative; min-width: 0; }
+  nav.tabs button svg { width: 22px; height: 22px; }
+  nav.tabs button.on { background: var(--soft); color: var(--soft-ink); }
+  .badge { position: absolute; top: 2px; right: calc(50% - 20px); background: var(--danger); color: #fff; border-radius: 10px; font-size: 10px; min-width: 17px; height: 17px; display: flex; align-items: center; justify-content: center; padding: 0 4px; font-weight: 700; }
+
+  .fab { position: fixed; z-index: 9; right: max(18px, calc(50% - 322px)); bottom: calc(92px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 20px; border: 0; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 45%, transparent); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .fab svg { width: 28px; height: 28px; }
+
+  /* ---------- Componentes ---------- */
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); padding: 14px 16px; margin-bottom: 12px; }
+  .card.flush { padding: 4px 16px; }
+  .btn { border: 0; border-radius: 12px; padding: 10px 16px; background: var(--soft); color: var(--soft-ink); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.primary { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; }
+  .btn.danger { background: var(--danger-soft); color: var(--danger); }
   .btn.ghost { background: transparent; color: var(--muted); }
-  .btn.small { padding: 6px 10px; font-size: 14px; }
-  .btn:disabled { opacity: .5; }
-  .icon-btn { border: 0; background: none; padding: 8px; border-radius: 10px; cursor: pointer; color: var(--ink); display: inline-flex; }
+  .btn.small { padding: 7px 12px; font-size: 13.5px; border-radius: 10px; }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .icon-btn { border: 0; background: none; padding: 8px; border-radius: 12px; cursor: pointer; color: var(--ink2); display: inline-flex; align-items: center; justify-content: center; }
   .icon-btn svg { width: 22px; height: 22px; }
-  .row { display: flex; align-items: center; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 10px; }
   .grow { flex: 1; min-width: 0; }
   .muted { color: var(--muted); }
   .small { font-size: 13px; }
+  .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=time], input[type=search], select, textarea {
-    width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; outline: none;
+    width: 100%; border: 1.5px solid var(--line); background: var(--bg); border-radius: 12px; padding: 11px 13px; outline: none; transition: border-color .15s;
   }
   input:focus, select:focus, textarea:focus { border-color: var(--brand); }
-  label.f { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input:disabled, select:disabled, textarea:disabled { opacity: .75; }
+  label.f { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .fab { position: fixed; right: 18px; bottom: calc(78px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 30px; box-shadow: 0 4px 12px rgba(0,0,0,.25); cursor: pointer; z-index: 6; }
-  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: none; }
-  .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 20px; padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
-  .chip.on { border-color: var(--brand); background: var(--soft); color: var(--brand); font-weight: 600; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1.5px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--ink2); }
+  .chip.on { border-color: transparent; background: var(--ink); color: var(--bg); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .section-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 22px 2px 10px; display: flex; align-items: center; gap: 8px; }
+  .section-title .grow { flex: 1; }
+  .count { background: var(--bg2); color: var(--muted); border-radius: 999px; font-size: 11.5px; padding: 1px 8px; }
+  .empty { text-align: center; color: var(--muted); padding: 26px 10px; font-size: 14px; }
+  .empty .big { font-size: 30px; margin-bottom: 4px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--bg2); color: var(--muted); }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.danger { background: var(--danger-soft); color: var(--danger); }
+  .pill.brand { background: var(--soft); color: var(--soft-ink); }
+  .seg { display: flex; background: var(--bg2); border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: none; border-radius: 9px; padding: 8px 6px; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg button svg { width: 16px; height: 16px; }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+  /* Hero (cartão em degradê) */
+  .hero { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; border-radius: 22px; padding: 18px; margin-bottom: 14px; box-shadow: 0 10px 26px color-mix(in srgb, var(--brand) 30%, transparent); }
+  .hero .lbl { font-size: 12.5px; opacity: .85; }
+  .hero .big { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .hero .bar { height: 8px; background: rgba(255,255,255,.25); border-radius: 8px; overflow: hidden; margin: 12px 0 10px; }
+  .hero .bar i { display: block; height: 100%; background: #fff; border-radius: 8px; transition: width .3s; }
+  .hero .cols { display: flex; gap: 18px; }
+  .hero .cols b { font-size: 16px; display: block; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); cursor: default; text-align: left; }
+  button.stat { cursor: pointer; font: inherit; color: inherit; }
+  .stat b { display: block; font-size: 22px; letter-spacing: -.02em; }
+  .stat span { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .stat.warn b { color: var(--warn); } .stat.danger b { color: var(--danger); } .stat.ok b { color: var(--ok); } .stat.brand b { color: var(--brand); }
+
+  .addbar { display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px 6px 6px 14px; margin-bottom: 4px; box-shadow: var(--shadow); }
+  .addbar input { border: 0 !important; background: transparent !important; padding: 8px 0 !important; }
+  .addbar .icon-btn { background: var(--soft); color: var(--soft-ink); }
+  .addbar .go { width: 40px; height: 40px; border-radius: 12px; border: 0; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .addbar .go svg { width: 22px; height: 22px; }
+
   /* Login */
-  #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-  #login .box { width: 100%; max-width: 380px; }
-  .logo { width: 72px; height: 72px; border-radius: 20px; background: var(--brand); color: #fff; font-size: 40px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
-  .gbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #222; border: 1px solid #ddd; border-radius: 10px; padding: 12px; font-weight: 600; cursor: pointer; }
-  .sep { text-align: center; color: var(--muted); font-size: 13px; margin: 16px 0; }
-  /* Calendário */
-  .cal-head { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
-  .cal-head h2 { flex: 1; font-size: 18px; margin: 0; text-transform: capitalize; }
-  .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; background: var(--card); border-radius: var(--radius); padding: 8px; border: 1px solid var(--line); }
-  .month .wd { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0; }
-  .month .d { aspect-ratio: 1 / 1; border: 0; background: none; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 6px; cursor: pointer; font-size: 15px; }
-  .month .d.out { color: var(--muted); opacity: .45; }
-  .month .d.today span.n { background: var(--brand); color: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+  #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--brand) 22%, transparent), transparent); }
+  #login .box { width: 100%; max-width: 390px; }
+  .logo { width: 76px; height: 76px; border-radius: 24px; background: linear-gradient(135deg, var(--brand), var(--brand2)); display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; box-shadow: 0 12px 28px color-mix(in srgb, var(--brand) 40%, transparent); }
+  .logo svg { width: 40px; height: 40px; }
+  .gbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #222; border: 1px solid #dadce0; border-radius: 14px; padding: 13px; font-weight: 600; cursor: pointer; }
+  .sep { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin: 18px 0; }
+  .sep::before, .sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  /* Agenda */
+  .cal-head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+  .cal-head h2 { flex: 1; font-size: 17px; margin: 0 0 0 4px; text-transform: capitalize; letter-spacing: -.01em; }
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
+  .month .wd { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 4px 0 6px; }
+  .month .d { height: 46px; border: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 5px; cursor: pointer; font-size: 14.5px; font-weight: 500; color: var(--ink); }
+  .month .d .n { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .month .d.out { color: var(--muted); opacity: .4; }
+  .month .d.today .n { background: var(--brand); color: #fff; font-weight: 700; }
   .month .d.sel { background: var(--soft); }
-  .month .d .dots { display: flex; gap: 2px; margin-top: 3px; flex-wrap: wrap; justify-content: center; max-width: 30px; }
+  .month .d.sel:not(.today) .n { color: var(--soft-ink); font-weight: 700; }
+  .month .d .dots { display: flex; gap: 3px; margin-top: 2px; height: 5px; }
   .month .d .dots i { width: 5px; height: 5px; border-radius: 50%; }
-  .ev { display: flex; gap: 10px; align-items: stretch; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .ev:last-child { border-bottom: 0; }
-  .ev .bar { width: 4px; border-radius: 4px; }
-  .ev .t { font-weight: 600; }
-  /* Compras */
-  .additem { display: flex; gap: 6px; margin-bottom: 12px; }
-  .item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .day-head { display: flex; align-items: flex-end; gap: 10px; margin: 22px 2px 10px; }
+  .day-head h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+  .ev { display: flex; gap: 12px; align-items: stretch; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; box-shadow: var(--shadow); }
+  .ev .time { width: 50px; flex: none; text-align: right; }
+  .ev .time b { display: block; font-size: 15px; }
+  .ev .time span { font-size: 12px; color: var(--muted); }
+  .ev .bar { width: 4px; border-radius: 4px; flex: none; }
+  .ev .t { font-weight: 650; font-size: 15.5px; }
+  .ev .date-box { width: 50px; flex: none; text-align: center; border-radius: 12px; background: var(--bg2); padding: 4px 0; }
+  .ev .date-box b { display: block; font-size: 18px; line-height: 1.1; }
+  .ev .date-box span { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+
+  /* Listas (compras / estoque) */
+  .item { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
   .item:last-child { border-bottom: 0; }
-  .item .thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--bg); flex: none; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 20px; }
+  .thumb { width: 46px; height: 46px; border-radius: 13px; object-fit: cover; background: var(--bg2); flex: none; display: flex; align-items: center; justify-content: center; font-size: 21px; }
+  .item .name { font-weight: 600; }
   .item.done .name { text-decoration: line-through; color: var(--muted); }
-  .check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); background: none; flex: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; padding: 0; }
+  .item.done .thumb { opacity: .55; }
+  .check { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); background: none; flex: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; padding: 0; }
+  .check svg { width: 16px; height: 16px; }
   .item.done .check { background: var(--ok); border-color: var(--ok); }
-  .totals { display: flex; justify-content: space-between; font-size: 14px; }
-  .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .price { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  .stepper { display: flex; align-items: center; background: var(--bg2); border-radius: 12px; flex: none; }
+  .stepper button { width: 34px; height: 34px; border: 0; background: none; cursor: pointer; font-size: 20px; font-weight: 600; color: var(--ink2); display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+  .stepper button:disabled { opacity: .35; }
+  .stepper .q { min-width: 38px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14.5px; }
+  .stepper .q small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-top: -3px; }
   .best { color: var(--ok); font-weight: 700; }
-  table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
-  table.cmp td, table.cmp th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.cmp td, table.cmp th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.cmp th { color: var(--muted); font-weight: 700; font-size: 12px; }
+
+  /* Família / Admin */
+  .member { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+  .avatars { display: flex; }
+  .avatars .avatar { border: 2px solid var(--card); margin-left: -8px; }
+  .avatars .avatar:first-child { margin-left: 0; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .swatch { width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; box-shadow: 0 0 0 1px var(--line); }
+  .swatch.on { border-color: var(--card); box-shadow: 0 0 0 2px var(--ink); }
+  .chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; padding-top: 10px; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .chart .col i { width: 100%; max-width: 22px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, var(--brand2), var(--brand)); min-height: 2px; }
+  .chart .col span { font-size: 9.5px; color: var(--muted); }
+  .chart .col em { font-size: 10px; font-style: normal; font-weight: 700; color: var(--ink2); }
+  .log { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .log:last-child { border-bottom: 0; }
+
+  /* Rodapé de versão */
+  .appfoot { display: block; margin: 26px auto 0; text-align: center; font-size: 12px; color: var(--muted); background: none; border: 0; cursor: pointer; line-height: 1.6; }
+  .appfoot b { color: var(--ink2); }
+
   /* Modal */
-  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
-  .modal { background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
-  @media (min-width: 640px) { .modal-bg { align-items: center; } .modal { border-radius: 18px; } }
-  .modal h3 { margin: 0 0 6px; font-size: 19px; }
-  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
-  .photo-prev { width: 100%; max-height: 220px; object-fit: contain; border-radius: 12px; background: var(--bg); margin-top: 6px; }
-  #reader { width: 100%; border-radius: 12px; overflow: hidden; }
-  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom)); background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 40; font-size: 14px; max-width: 90vw; text-align: center; }
-  .banner { background: var(--soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
-  .member { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
-  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
-  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
-  .swatch.on { border-color: var(--ink); }
-  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 8px; }
-  .empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(8,10,20,.5); z-index: 30; display: flex; align-items: flex-end; justify-content: center; animation: fade .15s; }
+  .modal { background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 24px 24px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); animation: up .2s ease-out; }
+  .modal .grip { width: 40px; height: 5px; border-radius: 5px; background: var(--line); margin: 0 auto 12px; }
+  @media (min-width: 640px) { .modal-bg { align-items: center; } .modal { border-radius: 24px; } .modal .grip { display: none; } }
+  .modal h3 { margin: 4px 0 6px; font-size: 20px; letter-spacing: -.01em; }
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+  @keyframes up { from { transform: translateY(30px); opacity: .5; } }
+  @keyframes fade { from { opacity: 0; } }
+  .photo-prev { width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; background: var(--bg2); margin-top: 6px; }
+  #reader { width: 100%; border-radius: 14px; overflow: hidden; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 14px; z-index: 50; font-size: 14px; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.2); animation: up .2s; }
+  .banner { background: var(--warn-soft); color: var(--ink2); border-radius: 14px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; }
+  .changelog h4 { margin: 14px 0 2px; font-size: 15px; }
+  .changelog ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink2); }
 </style>
 </head>
 <body>
@@ -110,107 +224,168 @@
 <!-- ============ LOGIN ============ -->
 <section id="login" class="hidden">
   <div class="box">
-    <div class="logo">F</div>
-    <h2 style="text-align:center;margin:0 0 4px">App Família</h2>
-    <p class="muted" style="text-align:center;margin:0 0 22px">Agenda e lista de compras compartilhadas</p>
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 21 4.6 13.6a5 5 0 0 1 7.4-6.7 5 5 0 0 1 7.4 6.7Z"/></svg></div>
+    <h2 style="text-align:center;margin:0 0 4px;font-size:26px;letter-spacing:-.02em">App Família</h2>
+    <p class="muted" style="text-align:center;margin:0 0 26px">Agenda, compras e estoque da casa, juntos</p>
     <button class="gbtn" id="btnGoogle">
       <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
       Entrar com Google
     </button>
     <div class="sep">ou com e-mail e senha</div>
-    <div class="card">
+    <div class="card" style="padding:4px 18px 16px">
       <div id="nameWrap" class="hidden"><label class="f">Seu nome</label><input type="text" id="lgName" autocomplete="name"></div>
-      <label class="f">E-mail</label><input type="email" id="lgEmail" autocomplete="email">
-      <label class="f">Senha</label><input type="password" id="lgPass" autocomplete="current-password">
-      <div class="row" style="margin-top:14px">
-        <button class="btn primary grow" id="btnEmail">Entrar</button>
-      </div>
+      <label class="f">E-mail</label><input type="email" id="lgEmail" autocomplete="off">
+      <label class="f">Senha</label><input type="password" id="lgPass" autocomplete="off">
+      <button class="btn primary block" id="btnEmail" style="margin-top:16px;padding:12px">Entrar</button>
       <div class="row" style="justify-content:space-between;margin-top:8px">
         <button class="btn ghost small" id="btnToggleMode">Criar conta</button>
         <button class="btn ghost small" id="btnForgot">Esqueci a senha</button>
       </div>
     </div>
-    <p id="lgMsg" class="small" style="color:var(--danger);text-align:center"></p>
+    <p id="lgMsg" class="small" style="color:var(--danger);text-align:center;min-height:18px"></p>
+    <button class="appfoot" data-version></button>
+  </div>
+</section>
+
+<!-- ============ BLOQUEADO ============ -->
+<section id="blocked" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px">
+  <div class="card" style="max-width:380px;text-align:center;padding:26px">
+    <div style="font-size:40px">🔒</div>
+    <h3 style="margin:8px 0">Acesso suspenso</h3>
+    <p class="muted">Seu acesso ao App Família foi suspenso pelo administrador. Fale com ele para liberar.</p>
+    <button class="btn block" id="btnBlockedOut">Sair</button>
   </div>
 </section>
 
 <!-- ============ APP ============ -->
 <section id="app" class="hidden">
   <header class="top">
-    <h1 id="pageTitle">Agenda</h1>
-    <button class="icon-btn hidden" id="btnNotif" title="Ativar lembretes">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-    </button>
+    <div class="top-in">
+      <button class="avatar" id="meAvatar" title="Minha conta"></button>
+      <div class="top-title"><div class="eyebrow" id="todayLbl"></div><h1 id="pageTitle">Agenda</h1></div>
+      <button class="round-btn hidden" id="btnNotif" title="Ativar lembretes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+      <button class="round-btn" id="btnTheme" title="Tema"></button>
+    </div>
   </header>
 
   <main>
     <div id="verifyBanner" class="banner hidden">
-      Confirme seu e-mail (enviamos um link) para poder aceitar convites.
-      <div class="row" style="margin-top:6px"><button class="btn small" id="btnResend">Reenviar link</button><button class="btn small ghost" id="btnReloadUser">Já confirmei</button></div>
+      📧 Confirme seu e-mail pelo link que enviamos para poder aceitar convites.
+      <div class="row" style="margin-top:8px"><button class="btn small" id="btnResend">Reenviar link</button><button class="btn small ghost" id="btnReloadUser">Já confirmei</button></div>
     </div>
 
     <!-- AGENDA -->
     <div id="tab-agenda">
       <div class="chips" id="calChips"></div>
-      <div class="cal-head">
-        <button class="icon-btn" id="prevM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
-        <h2 id="monthTitle"></h2>
-        <button class="btn small" id="todayBtn">Hoje</button>
-        <button class="icon-btn" id="nextM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button>
+      <div class="card">
+        <div class="cal-head">
+          <h2 id="monthTitle"></h2>
+          <button class="btn small" id="todayBtn">Hoje</button>
+          <button class="icon-btn" id="prevM" title="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <button class="icon-btn" id="nextM" title="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        </div>
+        <div class="month" id="monthGrid"></div>
       </div>
-      <div class="month" id="monthGrid"></div>
-      <div class="section-title" id="dayTitle"></div>
-      <div class="card" id="dayEvents"></div>
+      <div class="day-head"><div class="grow"><div class="muted small" id="dayWeek" style="text-transform:capitalize"></div><h2 id="dayTitle"></h2></div><button class="btn small" id="addDayBtn">+ Evento</button></div>
+      <div id="dayEvents"></div>
+      <div class="section-title">Próximos 30 dias</div>
+      <div id="upcoming"></div>
     </div>
 
     <!-- COMPRAS -->
     <div id="tab-compras" class="hidden">
       <div class="chips" id="listChips"></div>
       <div id="listArea">
-        <div class="additem">
-          <input type="text" id="quickItem" placeholder="Adicionar item…" enterkeyhint="done">
-          <button class="icon-btn" id="btnScanQuick" title="Ler código de barras" style="background:var(--soft);color:var(--brand)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
-          </button>
-          <button class="btn primary" id="btnAddQuick">+</button>
+        <div class="hero">
+          <div class="row"><div class="grow"><div class="lbl" id="shopName">Lista</div><div class="big" id="shopProgress">0 de 0</div></div><div style="font-size:34px">🛒</div></div>
+          <div class="bar"><i id="shopBar" style="width:0"></i></div>
+          <div class="cols"><div><div class="lbl">A comprar (previsto)</div><b id="totPending">R$ 0,00</b></div><div><div class="lbl">Já comprado</div><b id="totDone">R$ 0,00</b></div></div>
         </div>
-        <div class="card" id="itemsPending"></div>
-        <div class="row" style="justify-content:space-between;margin:14px 0 6px">
-          <span class="section-title" style="margin:0">Comprados</span>
-          <button class="btn small ghost" id="btnClearDone">Limpar comprados</button>
+        <div class="addbar">
+          <input type="text" id="quickItem" placeholder="Adicionar item à lista…" enterkeyhint="done">
+          <button class="icon-btn" id="btnScanQuick" title="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
+          <button class="go" id="btnAddQuick" title="Adicionar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
-        <div class="card" id="itemsDone"></div>
-        <div class="card">
-          <div class="totals"><span>Previsto (a comprar)</span><b class="price" id="totPending">R$ 0,00</b></div>
-          <div class="totals" style="margin-top:4px"><span>Já comprado</span><b class="price" id="totDone">R$ 0,00</b></div>
-        </div>
-        <button class="btn" style="width:100%" id="btnCompare">📊 Comparar preços</button>
+        <div class="section-title">A comprar <span class="count" id="cntPending">0</span></div>
+        <div class="card flush" id="itemsPending"></div>
+        <div class="section-title"><span>Comprados</span> <span class="count" id="cntDone">0</span><span class="grow"></span>
+          <button class="btn small" id="btnToStock">📦 Guardar no estoque</button>
+          <button class="btn small ghost" id="btnClearDone">Limpar</button></div>
+        <div class="card flush" id="itemsDone"></div>
+        <button class="btn block" id="btnCompare" style="margin-top:6px">📊 Comparar preços entre lojas</button>
       </div>
+      <div id="noList" class="empty hidden"><div class="big">🧾</div>Nenhuma lista ainda. Crie uma na aba Família.</div>
+    </div>
+
+    <!-- ESTOQUE -->
+    <div id="tab-estoque" class="hidden">
+      <div class="chips" id="stockChips"></div>
+      <div id="stockArea">
+        <div class="stats">
+          <button class="stat brand" data-sf="all"><b id="stTotal">0</b><span>Itens</span></button>
+          <button class="stat warn" data-sf="low"><b id="stLow">0</b><span>Acabando</span></button>
+          <button class="stat danger" data-sf="exp"><b id="stExp">0</b><span>Vencendo</span></button>
+        </div>
+        <div class="addbar">
+          <input type="search" id="stockSearch" placeholder="Buscar no estoque…">
+          <button class="icon-btn" id="btnStockScan" title="Dar baixa pelo código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
+          <button class="go" id="btnStockAdd" title="Cadastrar item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <div class="chips" id="stockFilters" style="margin-top:10px"></div>
+        <div class="card flush" id="stockList"></div>
+        <button class="btn block" id="btnMoves" style="margin-top:6px">🕘 Histórico de movimentações</button>
+      </div>
+      <div id="noStock" class="empty hidden"><div class="big">📦</div>Crie uma lista na aba Família para ter um estoque.</div>
     </div>
 
     <!-- FAMÍLIA -->
     <div id="tab-familia" class="hidden">
+      <div class="card">
+        <div class="row"><div class="avatar" id="meAvatar2" style="width:52px;height:52px;font-size:19px"></div>
+          <div class="grow"><b id="meName" style="font-size:17px"></b><div class="muted small ellipsis" id="meEmail"></div></div>
+          <button class="btn small" id="btnLogout">Sair</button></div>
+        <label class="f" style="margin-top:16px">Aparência</label>
+        <div class="seg" id="themeSeg"></div>
+      </div>
       <div id="invitesArea"></div>
       <div class="section-title">Calendários</div>
       <div id="groupsCal"></div>
-      <button class="btn" id="btnNewCal" style="width:100%">+ Novo calendário</button>
-      <div class="section-title">Listas de compras</div>
+      <button class="btn block" id="btnNewCal">+ Novo calendário</button>
+      <div class="section-title">Listas de compras e estoques</div>
       <div id="groupsList"></div>
-      <button class="btn" id="btnNewList" style="width:100%">+ Nova lista</button>
-      <div class="section-title">Minha conta</div>
-      <div class="card">
-        <div class="row"><div class="grow"><b id="meName"></b><div class="muted small" id="meEmail"></div></div><button class="btn small" id="btnLogout">Sair</button></div>
-      </div>
-      <p class="muted small" style="text-align:center">App Família · por Sidnei de Almeida</p>
+      <button class="btn block" id="btnNewList">+ Nova lista</button>
     </div>
+
+    <!-- ADMIN -->
+    <div id="tab-admin" class="hidden">
+      <div class="row" style="margin-bottom:12px"><div class="grow muted small" id="admUpdated"></div><button class="btn small" id="admRefresh">↻ Atualizar</button></div>
+      <div class="stats" id="admStats1"></div>
+      <div class="stats" id="admStats2"></div>
+      <div class="card"><div class="row"><b class="grow">Acessos por dia</b><span class="muted small">últimos 14 dias</span></div><div class="chart" id="admChart"></div></div>
+      <div class="section-title">Usuários <span class="count" id="admUserCount">0</span></div>
+      <div id="admUsers"></div>
+      <div class="section-title">Atividade recente<span class="grow"></span><select id="admLogFilter" style="width:auto;padding:6px 10px;font-size:13px"></select></div>
+      <div class="card flush" id="admLogs"></div>
+      <div class="section-title">Calendários e listas</div>
+      <div class="card flush" id="admGroups"></div>
+      <div class="section-title">Manutenção</div>
+      <div class="card">
+        <div class="row"><div class="grow"><b>Limpar registros antigos</b><div class="muted small">Apaga o registro de atividades com mais de 90 dias.</div></div><button class="btn small danger" id="admPurge">Limpar</button></div>
+      </div>
+      <div class="card" id="admSystem"></div>
+    </div>
+
+    <button class="appfoot" data-version></button>
   </main>
 
-  <button class="fab" id="fab">+</button>
+  <button class="fab" id="fab" title="Adicionar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
   <nav class="tabs">
-    <button data-tab="agenda" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Agenda</button>
-    <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>Compras</button>
-    <button data-tab="familia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Família<span id="invBadge" class="badge hidden"></span></span></button>
+    <button data-tab="agenda" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg>Agenda</button>
+    <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6h15l-1.5 8.5a2 2 0 0 1-2 1.5H8.5a2 2 0 0 1-2-1.6L4.4 3.5H2"/><circle cx="9" cy="20.5" r="1.3"/><circle cx="18" cy="20.5" r="1.3"/></svg>Compras</button>
+    <button data-tab="estoque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span>Estoque<span id="stockBadge" class="badge hidden"></span></span></button>
+    <button data-tab="familia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Família<span id="invBadge" class="badge hidden"></span></span></button>
+    <button data-tab="admin" class="hidden" id="navAdmin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>Admin</button>
   </nav>
 </section>
 
@@ -225,9 +400,29 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, getDocs,
-  serverTimestamp, arrayUnion, arrayRemove, deleteField, writeBatch
+  collection, collectionGroup, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, getDocs,
+  getCountFromServer, serverTimestamp, Timestamp, arrayUnion, arrayRemove, deleteField, increment, writeBatch
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+// =====================================================================
+// VERSÃO — atualize a cada publicação
+// =====================================================================
+const APP_VERSION = "1.1.0";
+const APP_BUILD = "02/12/2026 21:17";
+const CHANGELOG = [
+  { v: "1.1.0", d: APP_BUILD, items: [
+    "Novo visual em todas as telas",
+    "Tema claro, escuro ou automático (segue o celular)",
+    "Novo módulo Estoque: cadastro, baixa, entrada, validade, local e aviso de \"acabando\"",
+    "Item que acaba no estoque entra sozinho na lista de compras",
+    "Itens comprados podem ir direto para o estoque",
+    "Módulo Administrador: usuários, acessos, bloqueio, estatísticas e atividades",
+    "Próximos eventos dos 30 dias na Agenda",
+    "Versão, data e hora da atualização no rodapé de todas as telas",
+  ] },
+  { v: "1.0.1", d: "02/12/2026 21:03", items: ["Correção: eventos e itens não apareciam logo após o primeiro acesso"] },
+  { v: "1.0.0", d: "02/12/2026 20:57", items: ["Primeira versão: login com Google, agenda compartilhada, lista de compras com foto, código de barras e preços, convites"] },
+];
 
 // ---------- Configuração ----------
 const firebaseConfig = {
@@ -238,19 +433,33 @@ const firebaseConfig = {
   messagingSenderId: "925476891098",
   appId: "1:925476891098:web:f52de011fb8fa33ac278e3"
 };
+const SUPER_ADMIN_UID = "fc8n8JgSaJToe3Jq1xzjfgnvQlo2";
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
 auth.languageCode = "pt-BR";
 let db;
-try {
-  db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-} catch (e) {
-  db = initializeFirestore(fbApp, {});
-}
+try { db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { db = initializeFirestore(fbApp, {}); }
 
-const COLORS = ["#e8603c", "#3b82f6", "#2f9e6b", "#a855f7", "#eab308", "#ec4899", "#14b8a6", "#64748b"];
+const COLORS = ["#5b63e6", "#e8603c", "#16a06a", "#a855f7", "#eab308", "#ec4899", "#0ea5e9", "#64748b"];
 const ROLE_LABEL = { owner: "dono", editor: "editor", viewer: "leitor" };
 const REMINDERS = [[-1, "Sem lembrete"], [0, "Na hora"], [10, "10 min antes"], [30, "30 min antes"], [60, "1 hora antes"], [120, "2 horas antes"], [1440, "1 dia antes"], [2880, "2 dias antes"]];
+const LOCATIONS = ["Despensa", "Geladeira", "Freezer", "Armário", "Banheiro", "Lavanderia"];
+const UNITS = ["un", "kg", "g", "L", "ml", "pct", "cx", "dz", "rolo"];
+const ACTION_LABEL = {
+  acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
+  item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
+  estoque_cadastro: "cadastrou no estoque", grupo_criado: "criou", convite_enviado: "convidou", convite_aceito: "aceitou convite",
+  usuario_bloqueado: "bloqueou", usuario_liberado: "liberou", admin_alterado: "alterou administradores",
+};
+
+// ---------- Ícones ----------
+const ICON = {
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
+  auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg>',
+};
 
 // ---------- Utilidades ----------
 const $ = (id) => document.getElementById(id);
@@ -259,12 +468,36 @@ const money = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const normKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const priceKey = (it) => it.barcode ? "cb:" + it.barcode : "n:" + normKey(it.name);
-const toNum = (v) => { if (v === "" || v == null) return 0; return Number(String(v).replace(/\./g, "").replace(",", ".")) || 0; };
-const numStr = (v) => v ? String(v).replace(".", ",") : "";
+const keysOf = (it) => [it.barcode ? "cb:" + it.barcode : null, it.name ? "n:" + normKey(it.name) : null].filter(Boolean);
+const toNum = (v) => { if (v === "" || v == null) return 0; const s = String(v).trim(); return Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s) || 0; };
+const numStr = (v) => (v || v === 0) ? String(Math.round(Number(v) * 1000) / 1000).replace(".", ",") : "";
+const tsDate = (t) => t?.toDate ? t.toDate() : (t?.seconds ? new Date(t.seconds * 1000) : null);
+const fmtDT = (d) => d ? d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
+const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+function ago(d) {
+  if (!d) return "nunca";
+  const s = (Date.now() - d.getTime()) / 1000;
+  if (s < 60) return "agora";
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  if (s < 86400 * 30) return `há ${Math.floor(s / 86400)} dia(s)`;
+  return d.toLocaleDateString("pt-BR");
+}
+function deviceName() {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Outro";
+  const br = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Navegador";
+  const pwa = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone ? " (app)" : "";
+  return `${os} · ${br}${pwa}`;
+}
+function avatarHtml(name, photo, cls = "") {
+  return `<div class="avatar ${cls}">${photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : esc(initials(name))}</div>`;
+}
 
-function toast(msg, ms = 2600) {
+function toast(msg, ms = 2800) {
   const t = document.createElement("div");
   t.className = "toast"; t.textContent = msg;
   document.body.appendChild(t);
@@ -279,11 +512,12 @@ function errMsg(e) {
     "auth/email-already-in-use": "Este e-mail já tem conta. Use \"Entrar\".",
     "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
     "auth/invalid-email": "E-mail inválido.",
-    "auth/operation-not-allowed": "Login por e-mail/senha ainda não foi ativado no Firebase.",
-    "auth/unauthorized-domain": "Este endereço ainda não está autorizado no Firebase (Authentication → Configurações → Domínios autorizados).",
+    "auth/operation-not-allowed": "Login por e-mail/senha ainda não está ativado.",
+    "auth/unauthorized-domain": "Este endereço não está autorizado no Firebase.",
     "auth/popup-closed-by-user": "Janela de login fechada.",
     "auth/network-request-failed": "Sem conexão com a internet.",
     "permission-denied": "Sem permissão para isso.",
+    "failed-precondition": "O Firebase pediu um índice para esta consulta.",
   };
   return map[c] || (e?.message || "Algo deu errado.");
 }
@@ -291,7 +525,7 @@ function errMsg(e) {
 function openModal(html, onMount) {
   const bg = document.createElement("div");
   bg.className = "modal-bg";
-  bg.innerHTML = `<div class="modal">${html}</div>`;
+  bg.innerHTML = `<div class="modal"><div class="grip"></div>${html}</div>`;
   bg.addEventListener("click", (ev) => { if (ev.target === bg) close(); });
   $("modalRoot").appendChild(bg);
   const m = bg.querySelector(".modal");
@@ -301,7 +535,7 @@ function openModal(html, onMount) {
 }
 function confirmBox(text, okLabel = "Confirmar", danger = true) {
   return new Promise((res) => {
-    openModal(`<p style="margin:4px 0 0">${esc(text)}</p><div class="actions"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn ${danger ? "danger" : "primary"}" data-a="yes">${esc(okLabel)}</button></div>`,
+    openModal(`<p style="margin:6px 0 0;font-size:16px">${esc(text)}</p><div class="actions"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn ${danger ? "danger" : "primary"}" data-a="yes">${esc(okLabel)}</button></div>`,
       (m, close) => {
         m.querySelector('[data-a="no"]').onclick = () => { close(); res(false); };
         m.querySelector('[data-a="yes"]').onclick = () => { close(); res(true); };
@@ -331,18 +565,52 @@ function compressImage(file, maxSide = 720, quality = 0.62) {
   });
 }
 
+// ---------- Versão e tema ----------
+function renderVersion() {
+  document.querySelectorAll("[data-version]").forEach((b) => {
+    b.innerHTML = `App Família <b>v${APP_VERSION}</b> · atualizado em ${esc(APP_BUILD)}<br>Desenvolvido por Sidnei de Almeida`;
+    b.onclick = showChangelog;
+  });
+}
+function showChangelog() {
+  openModal(`<h3>Novidades e versões</h3><div class="changelog">${CHANGELOG.map((c) =>
+    `<h4>Versão ${esc(c.v)} <span class="muted small" style="font-weight:500">· ${esc(c.d)}</span></h4><ul>${c.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`).join("")}</div>
+    <div class="actions"><button class="btn primary" id="clOk">Fechar</button></div>`, (m, close) => { m.querySelector("#clOk").onclick = close; });
+}
+const themeMq = window.matchMedia("(prefers-color-scheme: dark)");
+function themeMode() { return localStorage.getItem("af_theme") || "auto"; }
+function applyTheme(mode) {
+  if (mode) localStorage.setItem("af_theme", mode);
+  mode = themeMode();
+  const dark = mode === "dark" || (mode === "auto" && themeMq.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#0d0f15" : "#f4f5f9";
+  $("btnTheme").innerHTML = mode === "dark" ? ICON.moon : mode === "light" ? ICON.sun : ICON.auto;
+  $("btnTheme").title = "Tema: " + (mode === "dark" ? "escuro" : mode === "light" ? "claro" : "automático");
+  $("themeSeg").innerHTML = [["light", "Claro", ICON.sun], ["dark", "Escuro", ICON.moon], ["auto", "Automático", ICON.auto]]
+    .map(([k, l, i]) => `<button data-th="${k}" class="${mode === k ? "on" : ""}">${i}${l}</button>`).join("");
+  $("themeSeg").querySelectorAll("[data-th]").forEach((b) => b.onclick = () => applyTheme(b.dataset.th));
+}
+themeMq.addEventListener?.("change", () => themeMode() === "auto" && applyTheme());
+$("btnTheme").onclick = () => {
+  const next = { auto: "light", light: "dark", dark: "auto" }[themeMode()];
+  applyTheme(next);
+  toast("Tema " + (next === "dark" ? "escuro" : next === "light" ? "claro" : "automático (segue o aparelho)"));
+};
+applyTheme(); renderVersion();
+
 // ---------- Estado ----------
 const S = {
-  user: null, myName: "", myEmail: "",
+  user: null, myName: "", myEmail: "", isAdmin: false,
   groups: [], invites: [],
   tab: "agenda",
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selDay: ymd(new Date()),
   hiddenCals: new Set(JSON.parse(localStorage.getItem("af_hiddenCals") || "[]")),
-  events: {},          // calId -> [eventos]
+  events: {}, upcoming: {},
   currentList: localStorage.getItem("af_list") || null,
-  items: [],
-  unsub: { groups: null, invites: null, events: [], items: null },
+  items: [], stock: [], stockFilter: "all",
+  unsub: { groups: null, invites: null, events: [], upcoming: [], items: null, stock: null, me: null },
   bootstrapped: false,
 };
 const calendars = () => S.groups.filter((g) => g.type === "calendar").sort((a, b) => a.name.localeCompare(b.name));
@@ -351,44 +619,46 @@ const myRole = (g) => g?.roles?.[S.user.uid];
 const canEdit = (g) => ["owner", "editor"].includes(myRole(g));
 const groupById = (id) => S.groups.find((g) => g.id === id);
 
+// Registro de uso (para o painel do administrador)
+function logAction(action, detail = "") {
+  if (!S.user) return;
+  addDoc(collection(db, "logs"), { uid: S.user.uid, name: S.myName, email: S.myEmail, action, detail: String(detail).slice(0, 120), device: deviceName(), version: APP_VERSION, at: serverTimestamp() }).catch(() => {});
+}
+
 // ---------- Login ----------
 let signupMode = false;
 $("btnGoogle").onclick = async () => {
   $("lgMsg").textContent = "";
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  try { await signInWithPopup(auth, provider); }
+  try { await signInWithPopup(auth, provider); sessionStorage.setItem("af_justLogged", "1"); }
   catch (e) {
-    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") {
-      await signInWithRedirect(auth, provider);
-    } else if (e.code !== "auth/cancelled-popup-request") $("lgMsg").textContent = errMsg(e);
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") { sessionStorage.setItem("af_justLogged", "1"); await signInWithRedirect(auth, provider); }
+    else if (e.code !== "auth/cancelled-popup-request") $("lgMsg").textContent = errMsg(e);
   }
 };
 getRedirectResult(auth).catch((e) => { $("lgMsg").textContent = errMsg(e); });
-
 $("btnToggleMode").onclick = () => {
   signupMode = !signupMode;
   $("nameWrap").classList.toggle("hidden", !signupMode);
   $("btnEmail").textContent = signupMode ? "Criar conta" : "Entrar";
   $("btnToggleMode").textContent = signupMode ? "Já tenho conta" : "Criar conta";
-  $("lgPass").autocomplete = signupMode ? "new-password" : "current-password";
 };
 $("btnEmail").onclick = async () => {
   const email = $("lgEmail").value.trim(), pass = $("lgPass").value;
   $("lgMsg").textContent = "";
   if (!email || !pass) { $("lgMsg").textContent = "Preencha e-mail e senha."; return; }
   try {
+    sessionStorage.setItem("af_justLogged", "1");
     if (signupMode) {
       const name = $("lgName").value.trim();
       if (!name) { $("lgMsg").textContent = "Informe seu nome."; return; }
       const cred = await createUserWithEmailAndPassword(auth, email, pass);
       await updateProfile(cred.user, { displayName: name });
       await sendEmailVerification(cred.user);
-      S.myName = name;
+      S.myName = name; $("meName").textContent = name;
       toast("Conta criada! Enviamos um link de confirmação para seu e-mail.", 4000);
-    } else {
-      await signInWithEmailAndPassword(auth, email, pass);
-    }
+    } else await signInWithEmailAndPassword(auth, email, pass);
   } catch (e) { $("lgMsg").textContent = errMsg(e); }
 };
 $("btnForgot").onclick = async () => {
@@ -398,6 +668,8 @@ $("btnForgot").onclick = async () => {
   catch (e) { $("lgMsg").textContent = errMsg(e); }
 };
 $("btnLogout").onclick = async () => { if (await confirmBox("Sair da sua conta neste aparelho?", "Sair", false)) signOut(auth); };
+$("btnBlockedOut").onclick = () => signOut(auth);
+$("meAvatar").onclick = () => setTab("familia");
 $("btnResend").onclick = async () => { try { await sendEmailVerification(auth.currentUser); toast("Link reenviado."); } catch (e) { toast(errMsg(e)); } };
 $("btnReloadUser").onclick = async () => {
   await auth.currentUser.reload();
@@ -405,26 +677,59 @@ $("btnReloadUser").onclick = async () => {
   if (auth.currentUser.emailVerified) { toast("E-mail confirmado!"); startData(); } else toast("Ainda não confirmado. Veja sua caixa de entrada.");
 };
 
-onAuthStateChanged(auth, (user) => {
+function showScreen(name) {
+  ["login", "blocked", "app"].forEach((s) => $(s).classList.toggle("hidden", s !== name));
+}
+
+onAuthStateChanged(auth, async (user) => {
   stopAll();
   S.user = user;
-  if (!user) {
-    $("login").classList.remove("hidden"); $("app").classList.add("hidden");
-    return;
-  }
+  if (!user) { showScreen("login"); return; }
   S.myName = user.displayName || S.myName || (user.email || "").split("@")[0];
   S.myEmail = (user.email || "").toLowerCase();
-  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   $("meName").textContent = S.myName; $("meEmail").textContent = user.email || "";
+  $("meAvatar").innerHTML = user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : esc(initials(S.myName));
+  $("meAvatar2").innerHTML = $("meAvatar").innerHTML;
+  $("todayLbl").textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+  // Perfil de uso
+  const meRef = doc(db, "users", user.uid);
+  try {
+    const snap = await getDoc(meRef);
+    if (snap.exists() && snap.data().blocked) { showScreen("blocked"); return; }
+    const base = { name: S.myName, email: S.myEmail, photo: user.photoURL || "", provider: user.providerData[0]?.providerId || "", lastSeen: serverTimestamp(), lastDevice: deviceName(), appVersion: APP_VERSION, accessCount: increment(1) };
+    if (!snap.exists()) await setDoc(meRef, { ...base, createdAt: serverTimestamp() });
+    else await updateDoc(meRef, base);
+  } catch (e) { console.warn(e); }
+  if (!sessionStorage.getItem("af_session")) {
+    sessionStorage.setItem("af_session", "1");
+    logAction(sessionStorage.getItem("af_justLogged") ? "login" : "acesso");
+  }
+  sessionStorage.removeItem("af_justLogged");
+  // Bloqueio em tempo real
+  S.unsub.me = onSnapshot(meRef, (s) => { if (s.data()?.blocked) { stopAll(); showScreen("blocked"); } }, () => {});
+
+  showScreen("app");
+  checkAdmin();
   startData();
 });
 
+async function checkAdmin() {
+  let admin = S.user.uid === SUPER_ADMIN_UID;
+  if (!admin) {
+    try { const c = await getDoc(doc(db, "config", "app")); admin = (c.data()?.adminEmails || []).includes(S.myEmail) && S.user.emailVerified; } catch {}
+  }
+  S.isAdmin = admin;
+  $("navAdmin").classList.toggle("hidden", !admin);
+}
+
 function stopAll() {
-  S.unsub.groups?.(); S.unsub.invites?.(); S.unsub.items?.();
-  S.unsub.events.forEach((u) => u()); S.unsub.events = [];
-  S.unsub = { groups: null, invites: null, events: [], items: null };
-  S.groups = []; S.invites = []; S.events = {}; S.items = []; S.bootstrapped = false;
-  eventsSubKey = ""; itemsSubId = null;
+  const u = S.unsub;
+  u.groups?.(); u.invites?.(); u.items?.(); u.stock?.(); u.me?.();
+  u.events.forEach((f) => f()); u.upcoming.forEach((f) => f());
+  S.unsub = { groups: null, invites: null, events: [], upcoming: [], items: null, stock: null, me: null };
+  S.groups = []; S.invites = []; S.events = {}; S.upcoming = {}; S.items = []; S.stock = []; S.bootstrapped = false;
+  eventsSubKey = ""; upcomingSubKey = ""; itemsSubId = null;
 }
 
 // ---------- Dados ----------
@@ -433,24 +738,20 @@ function startData() {
   const verified = u.emailVerified;
   $("verifyBanner").classList.toggle("hidden", verified);
   S.unsub.groups?.(); S.unsub.invites?.();
-
   let gotGroups = false, gotInv = !verified;
   S.unsub.groups = onSnapshot(query(collection(db, "groups"), where("memberIds", "array-contains", u.uid)), { includeMetadataChanges: true }, (snap) => {
     S.groups = snap.docs.map((d) => ({ id: d.id, _pending: d.metadata.hasPendingWrites, ...d.data() }));
     if (!snap.metadata.fromCache) { gotGroups = true; maybeBootstrap(gotGroups, gotInv); }
     onGroupsChanged();
   }, (e) => toast(errMsg(e)));
-
   if (verified && S.myEmail) {
     S.unsub.invites = onSnapshot(query(collection(db, "groups"), where("inviteEmails", "array-contains", S.myEmail)), { includeMetadataChanges: true }, (snap) => {
       S.invites = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => !(g.memberIds || []).includes(u.uid));
       if (!snap.metadata.fromCache) { gotInv = true; maybeBootstrap(gotGroups, gotInv); }
       renderFamilia();
     }, (e) => console.warn(e));
-  } else { S.invites = []; }
+  } else S.invites = [];
 }
-
-// Na primeira vez, cria "Minha agenda" e "Mercado"
 async function maybeBootstrap(gotGroups, gotInv) {
   if (S.bootstrapped || !gotGroups || !gotInv) return;
   S.bootstrapped = true;
@@ -458,26 +759,24 @@ async function maybeBootstrap(gotGroups, gotInv) {
   if (S.groups.length || S.invites.length || localStorage.getItem(flag)) return;
   localStorage.setItem(flag, "1");
   await createGroup("calendar", "Minha agenda", COLORS[0]);
-  await createGroup("list", "Mercado", COLORS[2]);
+  await createGroup("list", "Casa", COLORS[2]);
 }
-
 function createGroup(type, name, color) {
   const uid = S.user.uid;
+  logAction("grupo_criado", (type === "calendar" ? "calendário " : "lista ") + name);
   return addDoc(collection(db, "groups"), {
     type, name, color, ownerId: uid,
     memberIds: [uid], roles: { [uid]: "owner" }, memberNames: { [uid]: S.myName },
     inviteEmails: [], createdAt: serverTimestamp(),
   });
 }
-
 function onGroupsChanged() {
-  subscribeEvents();
+  subscribeEvents(); subscribeUpcoming();
   const ls = lists();
   if (!ls.find((l) => l.id === S.currentList)) S.currentList = ls[0]?.id || null;
-  subscribeItems();
+  subscribeList();
   renderAll();
 }
-
 // Se a leitura for negada logo após criar um grupo, tenta de novo
 const retries = {};
 function retryLater(name, fn) {
@@ -486,14 +785,15 @@ function retryLater(name, fn) {
   setTimeout(fn, 1500 * retries[name]);
 }
 
-// ---------- Agenda ----------
+// =====================================================================
+// AGENDA
+// =====================================================================
 function monthRange() {
   const first = new Date(S.month);
-  const start = new Date(first); start.setDate(1 - first.getDay());
-  const end = new Date(start); end.setDate(start.getDate() + 41);
-  return [start, end];
+  const start = addDays(first, -first.getDay());
+  return [start, addDays(start, 41)];
 }
-let eventsSubKey = "";
+let eventsSubKey = "", upcomingSubKey = "";
 function subscribeEvents() {
   const [start, end] = monthRange();
   const cals = calendars().filter((c) => !c._pending);
@@ -510,17 +810,46 @@ function subscribeEvents() {
     }, (e) => { console.warn(e); retryLater("events", () => { eventsSubKey = ""; subscribeEvents(); }); }));
   });
 }
-function visibleEvents() {
+function subscribeUpcoming() {
+  const today = new Date();
+  const cals = calendars().filter((c) => !c._pending);
+  const key = cals.map((c) => c.id).join(",") + "|" + ymd(today);
+  if (key === upcomingSubKey) return;
+  upcomingSubKey = key;
+  S.unsub.upcoming.forEach((u) => u()); S.unsub.upcoming = [];
+  S.upcoming = {};
+  cals.forEach((c) => {
+    const q = query(collection(db, "groups", c.id, "events"), where("date", ">=", ymd(today)), where("date", "<=", ymd(addDays(today, 30))));
+    S.unsub.upcoming.push(onSnapshot(q, (snap) => {
+      S.upcoming[c.id] = snap.docs.map((d) => ({ id: d.id, calId: c.id, ...d.data() }));
+      renderAgenda();
+    }, (e) => { console.warn(e); retryLater("upcoming", () => { upcomingSubKey = ""; subscribeUpcoming(); }); }));
+  });
+}
+const evSort = (a, b) => (a.date + (a.allDay ? "00" : a.start || "")).localeCompare(b.date + (b.allDay ? "00" : b.start || ""));
+function visibleFrom(store) {
   const out = [];
   for (const c of calendars()) {
     if (S.hiddenCals.has(c.id)) continue;
-    for (const ev of S.events[c.id] || []) out.push({ ...ev, color: c.color, calName: c.name });
+    for (const ev of store[c.id] || []) out.push({ ...ev, color: c.color, calName: c.name });
   }
-  return out.sort((a, b) => (a.date + (a.allDay ? "00" : a.start || "")).localeCompare(b.date + (b.allDay ? "00" : b.start || "")));
+  return out.sort(evSort);
 }
+const visibleEvents = () => visibleFrom(S.events);
 
+function evCard(e, withDate = false) {
+  const d = parseYmd(e.date);
+  const left = withDate
+    ? `<div class="date-box"><b>${d.getDate()}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div>`
+    : `<div class="time">${e.allDay ? `<b style="font-size:13px">Dia</b><span>inteiro</span>` : `<b>${esc(e.start || "")}</b><span>${esc(e.end || "")}</span>`}</div>`;
+  const when = withDate ? (e.allDay ? "Dia inteiro" : esc(e.start || "") + (e.end ? "–" + esc(e.end) : "")) + " · " : "";
+  return `<div class="ev" data-ev="${e.calId}/${e.id}" data-src="${withDate ? "up" : "m"}">
+    ${left}<div class="bar" style="background:${esc(e.color)}"></div>
+    <div class="grow"><div class="t">${esc(e.title)}</div>
+      <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}</div></div>
+  </div>`;
+}
 function renderAgenda() {
-  // chips de calendários
   $("calChips").innerHTML = calendars().map((c) =>
     `<button class="chip ${S.hiddenCals.has(c.id) ? "" : "on"}" data-cal="${c.id}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join("");
   $("calChips").querySelectorAll("[data-cal]").forEach((b) => b.onclick = () => {
@@ -529,46 +858,39 @@ function renderAgenda() {
     localStorage.setItem("af_hiddenCals", JSON.stringify([...S.hiddenCals]));
     renderAgenda();
   });
-
   const m = S.month;
-  $("monthTitle").textContent = m.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  $("monthTitle").textContent = m.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }).replace(" de ", " ");
   const [start] = monthRange();
-  const evs = visibleEvents();
   const byDay = {};
-  evs.forEach((e) => (byDay[e.date] ||= []).push(e));
+  visibleEvents().forEach((e) => (byDay[e.date] ||= []).push(e));
   const today = ymd(new Date());
   let html = ["D", "S", "T", "Q", "Q", "S", "S"].map((w) => `<div class="wd">${w}</div>`).join("");
   for (let i = 0; i < 42; i++) {
-    const d = new Date(start); d.setDate(start.getDate() + i);
-    const k = ymd(d);
-    const dots = (byDay[k] || []).slice(0, 4).map((e) => `<i style="background:${esc(e.color)}"></i>`).join("");
+    const d = addDays(start, i); const k = ymd(d);
+    if (i === 35 && d.getMonth() !== m.getMonth()) break; // esconde a 6ª semana se vazia
+    const dots = (byDay[k] || []).slice(0, 3).map((e) => `<i style="background:${esc(e.color)}"></i>`).join("");
     html += `<button class="d ${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === S.selDay ? "sel" : ""}" data-day="${k}"><span class="n">${d.getDate()}</span><span class="dots">${dots}</span></button>`;
   }
   $("monthGrid").innerHTML = html;
   $("monthGrid").querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { S.selDay = b.dataset.day; renderAgenda(); });
 
   const sel = parseYmd(S.selDay);
-  $("dayTitle").textContent = sel.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  $("dayWeek").textContent = S.selDay === today ? "Hoje" : sel.toLocaleDateString("pt-BR", { weekday: "long" });
+  $("dayTitle").textContent = sel.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
   const list = byDay[S.selDay] || [];
-  $("dayEvents").innerHTML = list.length ? list.map((e) => `
-    <div class="ev" data-ev="${e.calId}/${e.id}">
-      <div class="bar" style="background:${esc(e.color)}"></div>
-      <div class="grow">
-        <div class="t">${esc(e.title)}</div>
-        <div class="muted small">${e.allDay ? "Dia inteiro" : esc(e.start || "") + (e.end ? " – " + esc(e.end) : "")}${e.location ? " · " + esc(e.location) : ""}</div>
-        <div class="muted small">${esc(e.calName)}${e.reminder >= 0 ? " · 🔔" : ""}</div>
-      </div>
-    </div>`).join("") : `<div class="empty">Nada marcado neste dia.<br><button class="btn small" style="margin-top:10px" id="addOnDay">+ Adicionar evento</button></div>`;
-  $("dayEvents").querySelectorAll("[data-ev]").forEach((el) => el.onclick = () => {
+  $("dayEvents").innerHTML = list.length ? list.map((e) => evCard(e)).join("") : `<div class="card empty"><div class="big">🗓️</div>Nada marcado neste dia.</div>`;
+  const up = visibleFrom(S.upcoming).slice(0, 8);
+  $("upcoming").innerHTML = up.length ? up.map((e) => evCard(e, true)).join("") : `<div class="card empty">Nenhum evento nos próximos 30 dias.</div>`;
+  document.querySelectorAll("#tab-agenda [data-ev]").forEach((el) => el.onclick = () => {
     const [cid, eid] = el.dataset.ev.split("/");
-    const ev = (S.events[cid] || []).find((x) => x.id === eid);
+    const ev = (el.dataset.src === "up" ? S.upcoming : S.events)[cid]?.find((x) => x.id === eid);
     if (ev) eventModal(ev);
   });
-  $("addOnDay") && ($("addOnDay").onclick = () => eventModal(null));
 }
 $("prevM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() - 1, 1); subscribeEvents(); renderAgenda(); };
 $("nextM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + 1, 1); subscribeEvents(); renderAgenda(); };
 $("todayBtn").onclick = () => { const t = new Date(); S.month = new Date(t.getFullYear(), t.getMonth(), 1); S.selDay = ymd(t); subscribeEvents(); renderAgenda(); };
+$("addDayBtn").onclick = () => eventModal(null);
 
 function eventModal(ev) {
   const editable = calendars().filter(canEdit);
@@ -576,24 +898,27 @@ function eventModal(ev) {
   const cal = ev ? groupById(ev.calId) : null;
   const ro = ev && !canEdit(cal);
   const v = ev || { title: "", date: S.selDay, allDay: false, start: "09:00", end: "10:00", location: "", notes: "", reminder: 30, calId: editable[0].id };
-  const calOpts = (ev && ro ? [cal] : editable).map((c) => `<option value="${c.id}" ${c.id === v.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  const dis = ro ? "disabled" : "";
+  const calOpts = (ev ? [cal] : editable).map((c) => `<option value="${c.id}" ${c.id === v.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("");
   openModal(`
     <h3>${ev ? (ro ? "Evento" : "Editar evento") : "Novo evento"}</h3>
-    <label class="f">Título</label><input type="text" id="evTitle" value="${esc(v.title)}" ${ro ? "disabled" : ""}>
-    <label class="f">Calendário</label><select id="evCal" ${ro || ev ? "disabled" : ""}>${calOpts}</select>
-    <label class="f">Data</label><input type="date" id="evDate" value="${esc(v.date)}" ${ro ? "disabled" : ""}>
-    <label class="row" style="margin-top:10px;gap:8px"><input type="checkbox" id="evAll" ${v.allDay ? "checked" : ""} ${ro ? "disabled" : ""}> Dia inteiro</label>
-    <div class="grid2" id="evTimes">
-      <div><label class="f">Início</label><input type="time" id="evStart" value="${esc(v.start || "")}" ${ro ? "disabled" : ""}></div>
-      <div><label class="f">Fim</label><input type="time" id="evEnd" value="${esc(v.end || "")}" ${ro ? "disabled" : ""}></div>
+    <label class="f">Título</label><input type="text" id="evTitle" value="${esc(v.title)}" ${dis} placeholder="Ex.: Aniversário, consulta, culto">
+    <div class="grid2">
+      <div><label class="f">Calendário</label><select id="evCal" ${ro || ev ? "disabled" : ""}>${calOpts}</select></div>
+      <div><label class="f">Data</label><input type="date" id="evDate" value="${esc(v.date)}" ${dis}></div>
     </div>
-    <label class="f">Local</label><input type="text" id="evLoc" value="${esc(v.location || "")}" ${ro ? "disabled" : ""}>
-    <label class="f">Lembrete</label><select id="evRem" ${ro ? "disabled" : ""}>${REMINDERS.map(([m, l]) => `<option value="${m}" ${Number(v.reminder) === m ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <label class="f">Observações</label><textarea id="evNotes" rows="3" ${ro ? "disabled" : ""}>${esc(v.notes || "")}</textarea>
+    <label class="row" style="margin-top:14px;gap:10px;font-weight:600"><input type="checkbox" id="evAll" ${v.allDay ? "checked" : ""} ${dis} style="width:20px;height:20px"> Dia inteiro</label>
+    <div class="grid2" id="evTimes">
+      <div><label class="f">Início</label><input type="time" id="evStart" value="${esc(v.start || "")}" ${dis}></div>
+      <div><label class="f">Fim</label><input type="time" id="evEnd" value="${esc(v.end || "")}" ${dis}></div>
+    </div>
+    <label class="f">Local</label><input type="text" id="evLoc" value="${esc(v.location || "")}" ${dis}>
+    <label class="f">Lembrete</label><select id="evRem" ${dis}>${REMINDERS.map(([mm, l]) => `<option value="${mm}" ${Number(v.reminder) === mm ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <label class="f">Observações</label><textarea id="evNotes" rows="3" ${dis}>${esc(v.notes || "")}</textarea>
     ${ev?.createdByName ? `<p class="muted small">Criado por ${esc(ev.createdByName)}</p>` : ""}
     ${ev ? `<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
-      <button class="btn small" id="evGcal">Adicionar ao Google Agenda</button>
-      <button class="btn small" id="evIcs">Salvar no celular (.ics)</button></div>` : ""}
+      <button class="btn small" id="evGcal">📅 Google Agenda</button>
+      <button class="btn small" id="evIcs">📲 Salvar no celular</button></div>` : ""}
     <div class="actions">
       ${ev && !ro ? `<button class="btn danger" id="evDel" style="margin-right:auto">Excluir</button>` : ""}
       <button class="btn ghost" id="evCancel">${ro ? "Fechar" : "Cancelar"}</button>
@@ -603,50 +928,43 @@ function eventModal(ev) {
     m.querySelector("#evAll").onchange = syncTimes; syncTimes();
     m.querySelector("#evCancel").onclick = close;
     const read = () => ({
-      title: m.querySelector("#evTitle").value.trim(),
-      date: m.querySelector("#evDate").value,
-      allDay: m.querySelector("#evAll").checked,
-      start: m.querySelector("#evStart").value,
-      end: m.querySelector("#evEnd").value,
-      location: m.querySelector("#evLoc").value.trim(),
-      reminder: Number(m.querySelector("#evRem").value),
-      notes: m.querySelector("#evNotes").value.trim(),
+      title: m.querySelector("#evTitle").value.trim(), date: m.querySelector("#evDate").value,
+      allDay: m.querySelector("#evAll").checked, start: m.querySelector("#evStart").value, end: m.querySelector("#evEnd").value,
+      location: m.querySelector("#evLoc").value.trim(), reminder: Number(m.querySelector("#evRem").value), notes: m.querySelector("#evNotes").value.trim(),
     });
     if (ev) {
       m.querySelector("#evGcal").onclick = () => window.open(gcalUrl({ ...ev, ...read() }), "_blank");
       m.querySelector("#evIcs").onclick = () => downloadIcs({ ...ev, ...read() });
     }
     if (ro) return;
-    m.querySelector("#evSave").onclick = async () => {
+    m.querySelector("#evSave").onclick = async (b) => {
       const d = read();
       if (!d.title) { toast("Dê um título ao evento."); return; }
       if (!d.date) { toast("Escolha a data."); return; }
       if (!d.allDay && !d.start) { toast("Informe a hora de início."); return; }
+      b.target.disabled = true;
       try {
-        if (ev) await updateDoc(doc(db, "groups", ev.calId, "events", ev.id), { ...d, updatedAt: serverTimestamp() });
+        if (ev) { await updateDoc(doc(db, "groups", ev.calId, "events", ev.id), { ...d, updatedAt: serverTimestamp() }); logAction("evento_editado", d.title); }
         else {
           const calId = m.querySelector("#evCal").value;
           await addDoc(collection(db, "groups", calId, "events"), { ...d, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
+          logAction("evento_criado", d.title);
         }
         S.selDay = d.date;
         const dd = parseYmd(d.date);
         if (dd.getMonth() !== S.month.getMonth() || dd.getFullYear() !== S.month.getFullYear()) { S.month = new Date(dd.getFullYear(), dd.getMonth(), 1); subscribeEvents(); }
-        close(); renderAgenda();
+        close(); renderAgenda(); toast("Evento salvo ✓");
         if (d.reminder >= 0 && "Notification" in window && Notification.permission === "default") toast("Toque no sininho lá em cima para ativar os lembretes.", 3500);
-      } catch (e) { toast(errMsg(e)); }
+      } catch (e) { b.target.disabled = false; toast(errMsg(e)); }
     };
     if (ev) m.querySelector("#evDel").onclick = async () => {
       if (!(await confirmBox(`Excluir "${ev.title}"?`, "Excluir"))) return;
-      try { await deleteDoc(doc(db, "groups", ev.calId, "events", ev.id)); close(); } catch (e) { toast(errMsg(e)); }
+      try { await deleteDoc(doc(db, "groups", ev.calId, "events", ev.id)); logAction("evento_excluido", ev.title); close(); } catch (e) { toast(errMsg(e)); }
     };
   });
 }
-
 function evDates(e) {
-  if (e.allDay) {
-    const d = parseYmd(e.date); const n = new Date(d); n.setDate(d.getDate() + 1);
-    return { s: e.date.replace(/-/g, ""), e: ymd(n).replace(/-/g, ""), allDay: true };
-  }
+  if (e.allDay) return { s: e.date.replace(/-/g, ""), e: ymd(addDays(parseYmd(e.date), 1)).replace(/-/g, ""), allDay: true };
   const st = (e.start || "09:00").replace(":", "") + "00";
   let en = (e.end || e.start || "09:00").replace(":", "") + "00";
   if (en <= st) { const [h, mi] = (e.start || "09:00").split(":").map(Number); en = pad((h + 1) % 24) + pad(mi) + "00"; }
@@ -662,28 +980,20 @@ function downloadIcs(e) {
   const d = evDates(e);
   const escI = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   const now = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//App Familia//PT-BR", "BEGIN:VEVENT",
-    `UID:${e.id}@app-familia-sda`, `DTSTAMP:${now}`,
-    d.allDay ? `DTSTART;VALUE=DATE:${d.s}` : `DTSTART:${d.s}`,
-    d.allDay ? `DTEND;VALUE=DATE:${d.e}` : `DTEND:${d.e}`,
-    `SUMMARY:${escI(e.title)}`];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//App Familia//PT-BR", "BEGIN:VEVENT", `UID:${e.id}@app-familia-sda`, `DTSTAMP:${now}`,
+    d.allDay ? `DTSTART;VALUE=DATE:${d.s}` : `DTSTART:${d.s}`, d.allDay ? `DTEND;VALUE=DATE:${d.e}` : `DTEND:${d.e}`, `SUMMARY:${escI(e.title)}`];
   if (e.location) lines.push(`LOCATION:${escI(e.location)}`);
   if (e.notes) lines.push(`DESCRIPTION:${escI(e.notes)}`);
   if (e.reminder >= 0) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escI(e.title)}`, `TRIGGER:-PT${e.reminder}M`, "END:VALARM");
   lines.push("END:VEVENT", "END:VCALENDAR");
-  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = (e.title || "evento").replace(/[^\w\- ]+/g, "") + ".ics";
+  a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar" }));
+  a.download = (e.title || "evento").replace(/[^\w\- ]+/g, "") + ".ics";
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-
 // Lembretes enquanto o app está aberto
-function updateNotifBtn() {
-  const show = "Notification" in window && Notification.permission !== "granted";
-  $("btnNotif").classList.toggle("hidden", !show);
-}
+function updateNotifBtn() { $("btnNotif").classList.toggle("hidden", !("Notification" in window) || Notification.permission === "granted"); }
 $("btnNotif").onclick = async () => {
-  if (!("Notification" in window)) { toast("Este navegador não mostra notificações. Use \"Salvar no celular\" nos eventos."); return; }
   const p = await Notification.requestPermission();
   toast(p === "granted" ? "Lembretes ativados enquanto o app estiver aberto." : "Notificações bloqueadas no navegador.");
   updateNotifBtn();
@@ -692,14 +1002,13 @@ function checkReminders() {
   if (!S.user) return;
   const now = Date.now();
   const sent = JSON.parse(localStorage.getItem("af_sent") || "{}");
-  for (const e of visibleEvents()) {
+  for (const e of visibleFrom(S.upcoming)) {
     if (!(e.reminder >= 0)) continue;
     const [y, mo, d] = e.date.split("-").map(Number);
     const [h, mi] = (e.allDay ? "08:00" : e.start || "09:00").split(":").map(Number);
     const startAt = new Date(y, mo - 1, d, h, mi).getTime();
-    const fireAt = startAt - e.reminder * 60000;
     const key = e.calId + "/" + e.id + "@" + e.date + (e.start || "");
-    if (now >= fireAt && now < startAt + 3600000 && !sent[key]) {
+    if (now >= startAt - e.reminder * 60000 && now < startAt + 3600000 && !sent[key]) {
       sent[key] = now;
       const body = (e.allDay ? "Hoje" : e.start) + (e.location ? " · " + e.location : "");
       if ("Notification" in window && Notification.permission === "granted") {
@@ -712,59 +1021,77 @@ function checkReminders() {
 }
 setInterval(checkReminders, 30000);
 
-// ---------- Compras ----------
+// =====================================================================
+// COMPRAS
+// =====================================================================
 let itemsSubId = null;
-function subscribeItems() {
+function subscribeList() {
   if (groupById(S.currentList)?._pending) return;
   if (itemsSubId === S.currentList) return;
   itemsSubId = S.currentList;
-  S.unsub.items?.(); S.items = [];
-  if (!S.currentList) { renderCompras(); return; }
+  S.unsub.items?.(); S.unsub.stock?.(); S.items = []; S.stock = [];
+  if (!S.currentList) { renderCompras(); renderEstoque(); return; }
   localStorage.setItem("af_list", S.currentList);
   S.unsub.items = onSnapshot(collection(db, "groups", S.currentList, "items"), (snap) => {
     S.items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderCompras();
-  }, (e) => { console.warn(e); retryLater("items", () => { itemsSubId = null; subscribeItems(); }); });
+  }, (e) => { console.warn(e); retryLater("items", () => { itemsSubId = null; subscribeList(); }); });
+  S.unsub.stock = onSnapshot(collection(db, "groups", S.currentList, "stock"), (snap) => {
+    S.stock = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderEstoque();
+  }, (e) => console.warn(e));
+}
+function listChipsHtml() {
+  return lists().map((l) => `<button class="chip ${l.id === S.currentList ? "on" : ""}" data-list="${l.id}"><span class="dot" style="background:${esc(l.color)}"></span>${esc(l.name)}</button>`).join("");
+}
+function bindListChips(el) {
+  el.querySelectorAll("[data-list]").forEach((b) => b.onclick = () => { S.currentList = b.dataset.list; subscribeList(); renderCompras(); renderEstoque(); });
 }
 function itemRow(it, editable) {
   const img = it.photo || it.imageUrl;
-  const sub = [it.qty && it.qty !== 1 ? `${numStr(it.qty)} ${esc(it.unit || "")}` : (it.unit && it.unit !== "un" ? esc(it.unit) : ""), it.store ? esc(it.store) : ""].filter(Boolean).join(" · ");
+  const sub = [it.qty && it.qty !== 1 ? `${numStr(it.qty)} ${esc(it.unit || "")}` : (it.unit && it.unit !== "un" ? esc(it.unit) : ""), it.store ? esc(it.store) : "", it.auto ? "do estoque" : ""].filter(Boolean).join(" · ");
   const total = (Number(it.price) || 0) * (Number(it.qty) || 1);
   return `<div class="item ${it.done ? "done" : ""}" data-item="${it.id}">
-    <button class="check" data-check="${it.id}" ${editable ? "" : "disabled"}>${it.done ? "✓" : ""}</button>
+    <button class="check" data-check="${it.id}" ${editable ? "" : "disabled"} aria-label="Marcar como comprado">${it.done ? ICON.check : ""}</button>
     ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<div class="thumb">🛒</div>`}
-    <div class="grow"><div class="name">${esc(it.name)}</div>${sub ? `<div class="muted small">${sub}</div>` : ""}</div>
+    <div class="grow"><div class="name ellipsis">${esc(it.name)}</div>${sub ? `<div class="muted small ellipsis">${sub}</div>` : ""}</div>
     ${it.price ? `<div class="price">${money(total)}</div>` : ""}
   </div>`;
 }
 function renderCompras() {
-  const ls = lists();
-  $("listChips").innerHTML = ls.map((l) => `<button class="chip ${l.id === S.currentList ? "on" : ""}" data-list="${l.id}"><span class="dot" style="background:${esc(l.color)}"></span>${esc(l.name)}</button>`).join("");
-  $("listChips").querySelectorAll("[data-list]").forEach((b) => b.onclick = () => { S.currentList = b.dataset.list; subscribeItems(); renderCompras(); });
+  $("listChips").innerHTML = listChipsHtml(); bindListChips($("listChips"));
   const g = groupById(S.currentList);
-  $("listArea").classList.toggle("hidden", !g);
+  $("listArea").classList.toggle("hidden", !g); $("noList").classList.toggle("hidden", !!g);
   if (!g) return;
   const editable = canEdit(g);
   $("quickItem").disabled = !editable; $("btnAddQuick").disabled = !editable; $("btnScanQuick").disabled = !editable;
-  $("quickItem").placeholder = editable ? "Adicionar item…" : "Você é leitor nesta lista";
+  $("quickItem").placeholder = editable ? "Adicionar item à lista…" : "Você é leitor nesta lista";
   const pending = S.items.filter((i) => !i.done).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   const done = S.items.filter((i) => i.done).sort((a, b) => (b.doneAt?.seconds || 0) - (a.doneAt?.seconds || 0));
-  $("itemsPending").innerHTML = pending.length ? pending.map((i) => itemRow(i, editable)).join("") : `<div class="empty">Lista vazia. Adicione itens acima ✍️</div>`;
+  $("itemsPending").innerHTML = pending.length ? pending.map((i) => itemRow(i, editable)).join("") : `<div class="empty"><div class="big">✨</div>Nada pendente. Adicione itens acima.</div>`;
   $("itemsDone").innerHTML = done.length ? done.map((i) => itemRow(i, editable)).join("") : `<div class="empty small">Nenhum item comprado ainda.</div>`;
+  $("cntPending").textContent = pending.length; $("cntDone").textContent = done.length;
   $("btnClearDone").classList.toggle("hidden", !done.length || !editable);
+  $("btnToStock").classList.toggle("hidden", !done.some((i) => !i.stocked) || !editable);
   const sum = (arr) => arr.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
-  $("totPending").textContent = money(sum(pending));
-  $("totDone").textContent = money(sum(done));
+  const total = S.items.length;
+  $("shopName").textContent = g.name;
+  $("shopProgress").textContent = total ? `${done.length} de ${total} comprados` : "Lista vazia";
+  $("shopBar").style.width = total ? (done.length / total * 100) + "%" : "0";
+  $("totPending").textContent = money(sum(pending)); $("totDone").textContent = money(sum(done));
   document.querySelectorAll("#tab-compras [data-check]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); toggleDone(b.dataset.check); });
   document.querySelectorAll("#tab-compras [data-item]").forEach((r) => r.onclick = () => { const it = S.items.find((x) => x.id === r.dataset.item); it && itemModal(it); });
 }
 async function toggleDone(id) {
   const it = S.items.find((x) => x.id === id); if (!it) return;
-  const listId = S.currentList;
-  const nowDone = !it.done;
+  const listId = S.currentList, nowDone = !it.done;
   try {
-    await updateDoc(doc(db, "groups", listId, "items", id), { done: nowDone, doneAt: nowDone ? serverTimestamp() : null, doneByName: nowDone ? S.myName : null });
-    if (nowDone && Number(it.price) > 0) recordPrice(listId, it);
+    const upd = { done: nowDone, doneAt: nowDone ? serverTimestamp() : null, doneByName: nowDone ? S.myName : null };
+    const st = findStock(it);
+    if (nowDone && st) { await adjustStock(st, Number(it.qty) || 1, "compra", true); upd.stocked = true; }
+    if (!nowDone && it.stocked && st) { await adjustStock(st, -(Number(it.qty) || 1), "ajuste", true); upd.stocked = false; }
+    await updateDoc(doc(db, "groups", listId, "items", id), upd);
+    if (nowDone) { if (Number(it.price) > 0) recordPrice(listId, it); logAction("item_comprado", it.name); if (st) toast(`📦 Estoque de ${it.name}: +${numStr(it.qty || 1)}`); }
   } catch (e) { toast(errMsg(e)); }
 }
 function recordPrice(listId, it) {
@@ -783,6 +1110,7 @@ async function addQuick() {
       name, qty: 1, unit: "un", price: last?.price || 0, store: last?.store || "", barcode: "", photo: "", imageUrl: "", notes: "",
       done: false, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
     });
+    logAction("item_adicionado", name);
   } catch (e) { toast(errMsg(e)); }
 }
 $("btnAddQuick").onclick = addQuick;
@@ -791,7 +1119,8 @@ $("btnScanQuick").onclick = () => scanBarcode(async (code) => {
   toast("Buscando produto…");
   const p = await lookupBarcode(code);
   const last = await lastPriceFor({ barcode: code, name: p?.name });
-  itemModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "", price: last?.price || 0, store: last?.store || "", notes: p?.brand ? "Marca: " + p.brand : "" });
+  const st = S.stock.find((s) => s.barcode === code);
+  itemModal(null, { barcode: code, name: p?.name || st?.name || "", imageUrl: p?.image || st?.imageUrl || "", photo: st?.photo || "", price: last?.price || 0, store: last?.store || "", notes: p?.brand ? "Marca: " + p.brand : "" });
 });
 $("btnClearDone").onclick = async () => {
   const done = S.items.filter((i) => i.done);
@@ -800,7 +1129,20 @@ $("btnClearDone").onclick = async () => {
   done.forEach((i) => b.delete(doc(db, "groups", S.currentList, "items", i.id)));
   try { await b.commit(); } catch (e) { toast(errMsg(e)); }
 };
-
+$("btnToStock").onclick = async () => {
+  const todo = S.items.filter((i) => i.done && !i.stocked);
+  if (!todo.length) return;
+  if (!(await confirmBox(`Guardar ${todo.length} item(ns) comprado(s) no estoque? Os que já existem no estoque terão a quantidade somada; os novos serão cadastrados.`, "Guardar", false))) return;
+  try {
+    for (const it of todo) {
+      const st = findStock(it);
+      if (st) await adjustStock(st, Number(it.qty) || 1, "compra", true);
+      else await createStock({ name: it.name, barcode: it.barcode || "", photo: it.photo || "", imageUrl: it.imageUrl || "", qty: Number(it.qty) || 1, unit: it.unit || "un", minQty: 0, location: "Despensa", expiry: "", notes: "" }, "compra");
+      await updateDoc(doc(db, "groups", S.currentList, "items", it.id), { stocked: true });
+    }
+    toast(`📦 ${todo.length} item(ns) guardado(s) no estoque`);
+  } catch (e) { toast(errMsg(e)); }
+};
 async function getPrices(listId) {
   const snap = await getDocs(collection(db, "groups", listId, "prices"));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -808,39 +1150,51 @@ async function getPrices(listId) {
 async function lastPriceFor({ barcode, name }) {
   if (!S.currentList) return null;
   try {
-    const keys = [barcode ? "cb:" + barcode : null, name ? "n:" + normKey(name) : null].filter(Boolean);
+    const keys = keysOf({ barcode, name });
     if (!keys.length) return null;
     const snap = await getDocs(query(collection(db, "groups", S.currentList, "prices"), where("key", "in", keys)));
-    const arr = snap.docs.map((d) => d.data()).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
-    return arr[0] || null;
+    return snap.docs.map((d) => d.data()).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0))[0] || null;
   } catch { return null; }
 }
-
+function photoFieldHtml(v, editable) {
+  const src = v.photo || v.imageUrl || "";
+  return `<label class="f">Foto</label>
+    <img id="phPrev" class="photo-prev ${src ? "" : "hidden"}" src="${esc(src)}" alt="">
+    ${editable ? `<div class="row" style="margin-top:8px;gap:8px">
+      <label class="btn small" style="cursor:pointer">📷 Tirar / escolher foto<input type="file" accept="image/*" id="phFile" class="hidden"></label>
+      <button class="btn small ghost ${v.photo ? "" : "hidden"}" id="phRm" type="button">Remover foto</button></div>` : ""}`;
+}
+function bindPhoto(m, v, state) {
+  const prev = m.querySelector("#phPrev");
+  m.querySelector("#phFile").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { state.photo = await compressImage(f); prev.src = state.photo; prev.classList.remove("hidden"); m.querySelector("#phRm").classList.remove("hidden"); }
+    catch (er) { toast(er.message); }
+  };
+  m.querySelector("#phRm").onclick = () => { state.photo = ""; prev.src = state.imageUrl || ""; prev.classList.toggle("hidden", !state.imageUrl); m.querySelector("#phRm").classList.add("hidden"); };
+}
 function itemModal(it, prefill = {}) {
   const g = groupById(S.currentList); if (!g) return;
   const editable = canEdit(g);
   const v = it || { name: "", qty: 1, unit: "un", price: 0, store: "", barcode: "", photo: "", imageUrl: "", notes: "", ...prefill };
-  let photo = v.photo || "";
+  const state = { photo: v.photo || "", imageUrl: v.imageUrl || "" };
   const dis = editable ? "" : "disabled";
+  const inStock = it ? findStock(it) : null;
   openModal(`
     <h3>${it ? (editable ? "Editar item" : "Item") : "Novo item"}</h3>
     <label class="f">Produto</label><input type="text" id="itName" value="${esc(v.name)}" ${dis}>
     <div class="grid2">
       <div><label class="f">Quantidade</label><input type="text" inputmode="decimal" id="itQty" value="${esc(numStr(v.qty || 1))}" ${dis}></div>
-      <div><label class="f">Unidade</label><select id="itUnit" ${dis}>${["un", "kg", "g", "L", "ml", "pct", "cx", "dz"].map((u) => `<option ${u === v.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
+      <div><label class="f">Unidade</label><select id="itUnit" ${dis}>${UNITS.map((u) => `<option ${u === v.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
       <div><label class="f">Preço (R$ por unidade)</label><input type="text" inputmode="decimal" id="itPrice" value="${esc(numStr(v.price))}" placeholder="0,00" ${dis}></div>
       <div><label class="f">Loja / mercado</label><input type="text" id="itStore" value="${esc(v.store)}" list="storesDL" ${dis}></div>
     </div>
     <datalist id="storesDL"></datalist>
     <label class="f">Código de barras</label>
-    <div class="row"><input type="text" inputmode="numeric" id="itBar" value="${esc(v.barcode)}" ${dis}>${editable ? `<button class="btn small" id="itScan">Ler</button>` : ""}</div>
-    <label class="f">Foto</label>
-    <img id="itPrev" class="photo-prev ${photo || v.imageUrl ? "" : "hidden"}" src="${esc(photo || v.imageUrl || "")}" alt="">
-    ${editable ? `<div class="row" style="margin-top:6px;gap:8px">
-      <label class="btn small" style="display:inline-block">📷 Tirar / escolher foto<input type="file" accept="image/*" id="itFile" class="hidden"></label>
-      <button class="btn small ghost ${photo ? "" : "hidden"}" id="itRmPhoto">Remover foto</button></div>` : ""}
+    <div class="row"><input type="text" inputmode="numeric" id="itBar" value="${esc(v.barcode)}" ${dis}>${editable ? `<button class="btn small" id="itScan" type="button">Ler</button>` : ""}</div>
+    ${photoFieldHtml(v, editable)}
     <label class="f">Observação</label><textarea id="itNotes" rows="2" ${dis}>${esc(v.notes)}</textarea>
-    ${it?.createdByName ? `<p class="muted small">Adicionado por ${esc(it.createdByName)}${it.doneByName ? " · comprado por " + esc(it.doneByName) : ""}</p>` : ""}
+    ${it?.createdByName ? `<p class="muted small">Adicionado por ${esc(it.createdByName)}${it.doneByName ? " · comprado por " + esc(it.doneByName) : ""}${inStock ? ` · no estoque: ${numStr(inStock.qty)} ${esc(inStock.unit)}` : ""}</p>` : ""}
     <div class="section-title">Histórico de preços</div>
     <div id="itHist" class="muted small">Carregando…</div>
     <div class="actions">
@@ -849,56 +1203,45 @@ function itemModal(it, prefill = {}) {
       ${editable ? `<button class="btn primary" id="itSave">Salvar</button>` : ""}
     </div>`, async (m, close) => {
     m.querySelector("#itCancel").onclick = close;
-    // Histórico
     getPrices(S.currentList).then((all) => {
       const stores = [...new Set(all.map((p) => p.store).filter(Boolean))];
       m.querySelector("#storesDL").innerHTML = stores.map((s) => `<option value="${esc(s)}">`).join("");
-      const keys = new Set([v.barcode ? "cb:" + v.barcode : null, v.name ? "n:" + normKey(v.name) : null].filter(Boolean));
+      const keys = new Set(keysOf(v));
       const hist = all.filter((p) => keys.has(p.key)).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
-      if (!hist.length) { m.querySelector("#itHist").textContent = "Ainda sem compras registradas deste produto. O preço é guardado quando você marca o item como comprado."; return; }
+      if (!hist.length) { m.querySelector("#itHist").textContent = "Ainda sem compras registradas. O preço é guardado quando você marca o item como comprado."; return; }
       const min = Math.min(...hist.map((h) => h.price));
       m.querySelector("#itHist").innerHTML = `<table class="cmp"><tr><th>Data</th><th>Loja</th><th>Preço</th></tr>${hist.slice(0, 12).map((h) =>
-        `<tr><td>${h.date ? new Date(h.date.seconds * 1000).toLocaleDateString("pt-BR") : "-"}</td><td>${esc(h.store || "-")}</td><td class="price ${h.price === min ? "best" : ""}">${money(h.price)}</td></tr>`).join("")}</table>`;
+        `<tr><td>${tsDate(h.date)?.toLocaleDateString("pt-BR") || "-"}</td><td>${esc(h.store || "-")}</td><td class="price ${h.price === min ? "best" : ""}">${money(h.price)}</td></tr>`).join("")}</table>`;
     }).catch(() => { m.querySelector("#itHist").textContent = "Não foi possível carregar o histórico."; });
-
     if (!editable) return;
-    const prev = m.querySelector("#itPrev");
-    m.querySelector("#itFile").onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      try { photo = await compressImage(f); prev.src = photo; prev.classList.remove("hidden"); m.querySelector("#itRmPhoto").classList.remove("hidden"); }
-      catch (er) { toast(er.message); }
-    };
-    m.querySelector("#itRmPhoto").onclick = () => { photo = ""; prev.src = v.imageUrl || ""; prev.classList.toggle("hidden", !v.imageUrl); m.querySelector("#itRmPhoto").classList.add("hidden"); };
+    bindPhoto(m, v, state);
     m.querySelector("#itScan").onclick = () => scanBarcode(async (code) => {
       m.querySelector("#itBar").value = code;
       const p = await lookupBarcode(code);
       if (p) {
         if (!m.querySelector("#itName").value.trim()) m.querySelector("#itName").value = p.name;
-        if (p.image && !photo) { v.imageUrl = p.image; prev.src = p.image; prev.classList.remove("hidden"); }
+        if (p.image && !state.photo) { state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.image; pv.classList.remove("hidden"); }
         toast("Produto encontrado: " + p.name);
       } else toast("Código lido, mas o produto não está na base. Preencha o nome.");
     });
-    m.querySelector("#itSave").onclick = async () => {
+    m.querySelector("#itSave").onclick = async (b) => {
       const d = {
-        name: m.querySelector("#itName").value.trim(),
-        qty: toNum(m.querySelector("#itQty").value) || 1,
-        unit: m.querySelector("#itUnit").value,
-        price: toNum(m.querySelector("#itPrice").value),
-        store: m.querySelector("#itStore").value.trim(),
-        barcode: m.querySelector("#itBar").value.trim(),
-        notes: m.querySelector("#itNotes").value.trim(),
-        photo, imageUrl: v.imageUrl || "",
+        name: m.querySelector("#itName").value.trim(), qty: toNum(m.querySelector("#itQty").value) || 1, unit: m.querySelector("#itUnit").value,
+        price: toNum(m.querySelector("#itPrice").value), store: m.querySelector("#itStore").value.trim(), barcode: m.querySelector("#itBar").value.trim(),
+        notes: m.querySelector("#itNotes").value.trim(), photo: state.photo, imageUrl: state.imageUrl,
       };
       if (!d.name) { toast("Informe o nome do produto."); return; }
+      b.target.disabled = true;
       try {
         if (it) {
           await updateDoc(doc(db, "groups", S.currentList, "items", it.id), { ...d, updatedAt: serverTimestamp() });
           if (it.done && d.price > 0 && (d.price !== Number(it.price) || d.store !== it.store)) recordPrice(S.currentList, d);
         } else {
           await addDoc(collection(db, "groups", S.currentList, "items"), { ...d, done: false, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
+          logAction("item_adicionado", d.name);
         }
         close();
-      } catch (e) { toast(errMsg(e)); }
+      } catch (e) { b.target.disabled = false; toast(errMsg(e)); }
     };
     if (it) m.querySelector("#itDel").onclick = async () => {
       if (!(await confirmBox(`Excluir "${it.name}" da lista?`, "Excluir"))) return;
@@ -906,8 +1249,6 @@ function itemModal(it, prefill = {}) {
     };
   });
 }
-
-// Comparar preços
 $("btnCompare").onclick = async () => {
   const g = groupById(S.currentList); if (!g) return;
   let all = [];
@@ -937,6 +1278,206 @@ $("btnCompare").onclick = async () => {
   });
 };
 
+// =====================================================================
+// ESTOQUE
+// =====================================================================
+function findStock(it) {
+  const keys = keysOf(it);
+  return S.stock.find((s) => keys.some((k) => keysOf(s).includes(k))) || null;
+}
+const isLow = (s) => (Number(s.qty) || 0) <= 0 || (Number(s.minQty) > 0 && Number(s.qty) <= Number(s.minQty));
+function expiryInfo(s) {
+  if (!s.expiry) return null;
+  const days = Math.round((parseYmd(s.expiry) - parseYmd(ymd(new Date()))) / 86400000);
+  if (days < 0) return { cls: "danger", txt: "vencido", days };
+  if (days === 0) return { cls: "danger", txt: "vence hoje", days };
+  if (days <= 15) return { cls: "warn", txt: `vence em ${days} dia${days > 1 ? "s" : ""}`, days };
+  return { cls: "", txt: "val. " + parseYmd(s.expiry).toLocaleDateString("pt-BR"), days };
+}
+const isExpiring = (s) => { const e = expiryInfo(s); return e && e.days <= 15; };
+
+async function createStock(d, reason = "cadastro") {
+  const ref = await addDoc(collection(db, "groups", S.currentList, "stock"), { ...d, key: priceKey(d), updatedAt: serverTimestamp(), updatedByName: S.myName, createdAt: serverTimestamp() });
+  await addDoc(collection(db, "groups", S.currentList, "moves"), { stockId: ref.id, name: d.name, delta: Number(d.qty) || 0, qtyAfter: Number(d.qty) || 0, unit: d.unit, reason, byName: S.myName, date: serverTimestamp() });
+  logAction("estoque_cadastro", d.name);
+  return ref;
+}
+async function adjustStock(st, delta, reason, silent = false) {
+  const cur = Number(st.qty) || 0;
+  if (cur + delta < 0) delta = -cur;
+  if (!delta) { if (!silent) toast("O estoque já está zerado."); return; }
+  const after = Math.round((cur + delta) * 1000) / 1000;
+  st.qty = after; // atualiza a tela na hora
+  await updateDoc(doc(db, "groups", S.currentList, "stock", st.id), { qty: increment(delta), updatedAt: serverTimestamp(), updatedByName: S.myName });
+  addDoc(collection(db, "groups", S.currentList, "moves"), { stockId: st.id, name: st.name, delta, qtyAfter: after, unit: st.unit || "un", reason, byName: S.myName, date: serverTimestamp() }).catch(() => {});
+  logAction(delta > 0 ? "estoque_entrada" : "estoque_baixa", `${st.name} (${delta > 0 ? "+" : ""}${numStr(delta)})`);
+  if (delta < 0 && isLow({ ...st, qty: after })) await autoToShopping(st, after);
+}
+async function autoToShopping(st, after) {
+  const already = S.items.find((i) => !i.done && keysOf(i).some((k) => keysOf(st).includes(k)));
+  if (already) return;
+  const last = await lastPriceFor(st);
+  const need = Math.max(1, (Number(st.minQty) || 0) * 2 - after) || 1;
+  await addDoc(collection(db, "groups", S.currentList, "items"), {
+    name: st.name, qty: need, unit: st.unit || "un", price: last?.price || 0, store: last?.store || "", barcode: st.barcode || "",
+    photo: st.photo || "", imageUrl: st.imageUrl || "", notes: "", auto: true, done: false, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
+  });
+  toast(`🛒 ${st.name} está acabando — adicionado à lista de compras`, 3800);
+}
+function renderEstoque() {
+  $("stockChips").innerHTML = listChipsHtml(); bindListChips($("stockChips"));
+  const g = groupById(S.currentList);
+  $("stockArea").classList.toggle("hidden", !g); $("noStock").classList.toggle("hidden", !!g);
+  const lowCount = S.stock.filter(isLow).length;
+  $("stockBadge").textContent = lowCount; $("stockBadge").classList.toggle("hidden", !lowCount);
+  if (!g) return;
+  const editable = canEdit(g);
+  $("btnStockAdd").disabled = !editable; $("btnStockScan").disabled = !editable;
+  $("stTotal").textContent = S.stock.length; $("stLow").textContent = lowCount; $("stExp").textContent = S.stock.filter(isExpiring).length;
+  const locs = [...new Set(S.stock.map((s) => s.location).filter(Boolean))].sort();
+  const filters = [["all", "Todos"], ["low", "⚠️ Acabando"], ["exp", "⏰ Vencendo"], ...locs.map((l) => ["loc:" + l, l])];
+  if (!filters.find(([k]) => k === S.stockFilter)) S.stockFilter = "all";
+  $("stockFilters").innerHTML = filters.map(([k, l]) => `<button class="chip ${S.stockFilter === k ? "on" : ""}" data-f="${esc(k)}">${esc(l)}</button>`).join("");
+  $("stockFilters").querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { S.stockFilter = b.dataset.f; renderEstoque(); });
+  const q = normKey($("stockSearch").value);
+  let arr = S.stock.filter((s) => !q || normKey(s.name).includes(q) || (s.barcode || "").includes(q));
+  if (S.stockFilter === "low") arr = arr.filter(isLow);
+  else if (S.stockFilter === "exp") arr = arr.filter(isExpiring);
+  else if (S.stockFilter.startsWith("loc:")) arr = arr.filter((s) => s.location === S.stockFilter.slice(4));
+  arr.sort((a, b) => (isLow(b) - isLow(a)) || (a.name || "").localeCompare(b.name || ""));
+  $("stockList").innerHTML = arr.length ? arr.map((s) => {
+    const img = s.photo || s.imageUrl, ex = expiryInfo(s), low = isLow(s);
+    return `<div class="item" data-st="${s.id}">
+      ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<div class="thumb">📦</div>`}
+      <div class="grow"><div class="name ellipsis">${esc(s.name)}</div>
+        <div class="small muted ellipsis">${esc(s.location || "Sem local")}${low ? ` · <span class="pill warn">${Number(s.qty) <= 0 ? "acabou" : "acabando"}</span>` : ""}${ex ? ` · <span class="pill ${ex.cls}">${ex.txt}</span>` : ""}</div></div>
+      <div class="stepper">
+        <button data-dec="${s.id}" ${editable && Number(s.qty) > 0 ? "" : "disabled"} aria-label="Dar baixa">−</button>
+        <div class="q">${numStr(s.qty || 0) || "0"}<small>${esc(s.unit || "un")}</small></div>
+        <button data-inc="${s.id}" ${editable ? "" : "disabled"} aria-label="Dar entrada">+</button>
+      </div></div>`;
+  }).join("") : `<div class="empty"><div class="big">📦</div>${S.stock.length ? "Nada encontrado com esse filtro." : "Estoque vazio. Toque em + para cadastrar o que você tem em casa."}</div>`;
+  const root = $("stockList");
+  root.querySelectorAll("[data-dec]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const s = S.stock.find((x) => x.id === b.dataset.dec); adjustStock(s, -1, "baixa").then(renderEstoque).catch((er) => toast(errMsg(er))); });
+  root.querySelectorAll("[data-inc]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const s = S.stock.find((x) => x.id === b.dataset.inc); adjustStock(s, 1, "entrada").then(renderEstoque).catch((er) => toast(errMsg(er))); });
+  root.querySelectorAll("[data-st]").forEach((r) => r.onclick = () => stockModal(S.stock.find((x) => x.id === r.dataset.st)));
+}
+$("stockSearch").oninput = () => renderEstoque();
+document.querySelectorAll("[data-sf]").forEach((b) => b.onclick = () => { S.stockFilter = b.dataset.sf; renderEstoque(); });
+$("btnStockAdd").onclick = () => stockModal(null);
+$("btnStockScan").onclick = () => scanBarcode(async (code) => {
+  const st = S.stock.find((s) => s.barcode === code);
+  if (st) { quickMoveModal(st); return; }
+  toast("Produto não está no estoque. Vamos cadastrar.");
+  const p = await lookupBarcode(code);
+  stockModal(null, { barcode: code, name: p?.name || "", imageUrl: p?.image || "" });
+});
+function quickMoveModal(st) {
+  openModal(`<div class="row">${st.photo || st.imageUrl ? `<img class="thumb" src="${esc(st.photo || st.imageUrl)}">` : `<div class="thumb">📦</div>`}
+      <div class="grow"><h3 style="margin:0">${esc(st.name)}</h3><div class="muted small">Em estoque: <b id="qmNow">${numStr(st.qty || 0) || "0"}</b> ${esc(st.unit || "un")}</div></div></div>
+    <label class="f">Quantidade</label><input type="text" inputmode="decimal" id="qmQty" value="1">
+    <div class="grid2" style="margin-top:14px"><button class="btn danger" id="qmOut">− Dar baixa</button><button class="btn" id="qmIn">+ Dar entrada</button></div>
+    <div class="actions"><button class="btn ghost" id="qmEdit">Abrir item</button><button class="btn ghost" id="qmClose">Fechar</button></div>`, (m, close) => {
+    const go = async (sign) => {
+      const n = toNum(m.querySelector("#qmQty").value); if (!n) { toast("Informe a quantidade."); return; }
+      try { await adjustStock(st, sign * n, sign > 0 ? "entrada" : "baixa"); toast(`${st.name}: ${sign > 0 ? "+" : "−"}${numStr(n)} ✓`); close(); renderEstoque(); } catch (e) { toast(errMsg(e)); }
+    };
+    m.querySelector("#qmOut").onclick = () => go(-1); m.querySelector("#qmIn").onclick = () => go(1);
+    m.querySelector("#qmClose").onclick = close; m.querySelector("#qmEdit").onclick = () => { close(); stockModal(st); };
+  });
+}
+function stockModal(st, prefill = {}) {
+  const g = groupById(S.currentList); if (!g) return;
+  const editable = canEdit(g), dis = editable ? "" : "disabled";
+  const v = st || { name: "", qty: 1, unit: "un", minQty: 1, location: "Despensa", expiry: "", barcode: "", photo: "", imageUrl: "", notes: "", ...prefill };
+  const state = { photo: v.photo || "", imageUrl: v.imageUrl || "" };
+  const locs = [...new Set([...LOCATIONS, ...S.stock.map((s) => s.location).filter(Boolean)])];
+  openModal(`
+    <h3>${st ? (editable ? "Item do estoque" : "Item") : "Cadastrar no estoque"}</h3>
+    <label class="f">Produto</label><input type="text" id="sName" value="${esc(v.name)}" ${dis}>
+    <div class="grid2">
+      <div><label class="f">${st ? "Quantidade atual" : "Quantidade em casa"}</label><input type="text" inputmode="decimal" id="sQty" value="${esc(numStr(v.qty) || "0")}" ${dis}></div>
+      <div><label class="f">Unidade</label><select id="sUnit" ${dis}>${UNITS.map((u) => `<option ${u === v.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
+      <div><label class="f">Avisar quando chegar a</label><input type="text" inputmode="decimal" id="sMin" value="${esc(numStr(v.minQty) || "0")}" ${dis}></div>
+      <div><label class="f">Local</label><input type="text" id="sLoc" value="${esc(v.location || "")}" list="locDL" ${dis}></div>
+    </div>
+    <datalist id="locDL">${locs.map((l) => `<option value="${esc(l)}">`).join("")}</datalist>
+    <label class="f">Validade (opcional)</label><input type="date" id="sExp" value="${esc(v.expiry || "")}" ${dis}>
+    <label class="f">Código de barras</label>
+    <div class="row"><input type="text" inputmode="numeric" id="sBar" value="${esc(v.barcode || "")}" ${dis}>${editable ? `<button class="btn small" id="sScan" type="button">Ler</button>` : ""}</div>
+    ${photoFieldHtml(v, editable)}
+    <label class="f">Observação</label><textarea id="sNotes" rows="2" ${dis}>${esc(v.notes || "")}</textarea>
+    ${st ? `<p class="muted small">Última alteração: ${esc(st.updatedByName || "—")} · ${fmtDT(tsDate(st.updatedAt))}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${editable ? `<button class="btn small" id="sToList">🛒 Pôr na lista de compras</button>` : ""}</div>
+      <div class="section-title">Movimentações</div><div id="sMoves" class="muted small">Carregando…</div>` : `<p class="muted small">Quando a quantidade chegar ao valor de aviso, o item entra sozinho na lista de compras.</p>`}
+    <div class="actions">
+      ${st && editable ? `<button class="btn danger" id="sDel" style="margin-right:auto">Excluir</button>` : ""}
+      <button class="btn ghost" id="sCancel">${editable ? "Cancelar" : "Fechar"}</button>
+      ${editable ? `<button class="btn primary" id="sSave">Salvar</button>` : ""}
+    </div>`, (m, close) => {
+    m.querySelector("#sCancel").onclick = close;
+    if (st) loadMoves(st.id).then((mv) => {
+      m.querySelector("#sMoves").innerHTML = mv.length ? `<table class="cmp"><tr><th>Quando</th><th>Quem</th><th>Mov.</th><th>Saldo</th></tr>${mv.slice(0, 15).map((x) =>
+        `<tr><td>${fmtDT(tsDate(x.date))}</td><td>${esc(x.byName || "")}</td><td style="color:${x.delta < 0 ? "var(--danger)" : "var(--ok)"};font-weight:700">${x.delta > 0 ? "+" : ""}${numStr(x.delta)} <span class="muted small">${esc(x.reason)}</span></td><td>${numStr(x.qtyAfter) || "0"}</td></tr>`).join("")}</table>` : "Sem movimentações.";
+    }).catch(() => { m.querySelector("#sMoves").textContent = "Não foi possível carregar."; });
+    if (!editable) return;
+    bindPhoto(m, v, state);
+    m.querySelector("#sScan").onclick = () => scanBarcode(async (code) => {
+      m.querySelector("#sBar").value = code;
+      const p = await lookupBarcode(code);
+      if (p) {
+        if (!m.querySelector("#sName").value.trim()) m.querySelector("#sName").value = p.name;
+        if (p.image && !state.photo) { state.imageUrl = p.image; const pv = m.querySelector("#phPrev"); pv.src = p.image; pv.classList.remove("hidden"); }
+        toast("Produto encontrado: " + p.name);
+      } else toast("Código lido, mas o produto não está na base. Preencha o nome.");
+    });
+    if (st) m.querySelector("#sToList").onclick = async () => {
+      const already = S.items.find((i) => !i.done && keysOf(i).some((k) => keysOf(st).includes(k)));
+      if (already) { toast("Já está na lista de compras."); return; }
+      try { await autoToShopping(st, Number(st.qty) || 0); close(); } catch (e) { toast(errMsg(e)); }
+    };
+    m.querySelector("#sSave").onclick = async (b) => {
+      const d = {
+        name: m.querySelector("#sName").value.trim(), qty: toNum(m.querySelector("#sQty").value), unit: m.querySelector("#sUnit").value,
+        minQty: toNum(m.querySelector("#sMin").value), location: m.querySelector("#sLoc").value.trim(), expiry: m.querySelector("#sExp").value,
+        barcode: m.querySelector("#sBar").value.trim(), notes: m.querySelector("#sNotes").value.trim(), photo: state.photo, imageUrl: state.imageUrl,
+      };
+      if (!d.name) { toast("Informe o nome do produto."); return; }
+      b.target.disabled = true;
+      try {
+        if (st) {
+          const delta = Math.round((d.qty - (Number(st.qty) || 0)) * 1000) / 1000;
+          await updateDoc(doc(db, "groups", S.currentList, "stock", st.id), { ...d, key: priceKey(d), updatedAt: serverTimestamp(), updatedByName: S.myName });
+          if (delta) addDoc(collection(db, "groups", S.currentList, "moves"), { stockId: st.id, name: d.name, delta, qtyAfter: d.qty, unit: d.unit, reason: "ajuste", byName: S.myName, date: serverTimestamp() }).catch(() => {});
+        } else {
+          const dup = findStock(d);
+          if (dup && !(await confirmBox(`"${dup.name}" já está no estoque. Somar ${numStr(d.qty)} à quantidade dele?`, "Somar", false))) { b.target.disabled = false; return; }
+          if (dup) await adjustStock(dup, d.qty, "entrada"); else await createStock(d);
+        }
+        close(); toast("Estoque salvo ✓");
+      } catch (e) { b.target.disabled = false; toast(errMsg(e)); }
+    };
+    if (st) m.querySelector("#sDel").onclick = async () => {
+      if (!(await confirmBox(`Excluir "${st.name}" do estoque?`, "Excluir"))) return;
+      try { await deleteDoc(doc(db, "groups", S.currentList, "stock", st.id)); close(); } catch (e) { toast(errMsg(e)); }
+    };
+  });
+}
+async function loadMoves(stockId) {
+  const q = stockId ? query(collection(db, "groups", S.currentList, "moves"), where("stockId", "==", stockId)) : collection(db, "groups", S.currentList, "moves");
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => d.data()).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+}
+$("btnMoves").onclick = async () => {
+  let mv = [];
+  try { mv = await loadMoves(null); } catch (e) { toast(errMsg(e)); return; }
+  const REASON = { baixa: "baixa", entrada: "entrada", compra: "compra", ajuste: "ajuste", cadastro: "cadastro" };
+  openModal(`<h3>Histórico do estoque</h3>
+    ${mv.length ? `<div style="overflow-x:auto"><table class="cmp"><tr><th>Quando</th><th>Produto</th><th>Mov.</th><th>Quem</th></tr>${mv.slice(0, 150).map((x) =>
+      `<tr><td>${fmtDT(tsDate(x.date))}</td><td>${esc(x.name)}</td><td style="color:${x.delta < 0 ? "var(--danger)" : "var(--ok)"};font-weight:700;white-space:nowrap">${x.delta > 0 ? "+" : ""}${numStr(x.delta)} ${esc(x.unit || "")}<div class="muted small" style="font-weight:500">${REASON[x.reason] || esc(x.reason)}</div></td><td>${esc(x.byName || "")}</td></tr>`).join("")}</table></div>` : `<div class="empty">Nenhuma movimentação ainda.</div>`}
+    <div class="actions"><button class="btn primary" id="mvOk">Fechar</button></div>`, (m, close) => { m.querySelector("#mvOk").onclick = close; });
+};
+
 // Código de barras
 async function lookupBarcode(code) {
   try {
@@ -946,14 +1487,13 @@ async function lookupBarcode(code) {
     if (j.status !== 1 || !j.product) return null;
     const p = j.product;
     const name = [p.product_name_pt || p.product_name, p.quantity].filter(Boolean).join(" ");
-    if (!name) return null;
-    return { name, brand: p.brands || "", image: p.image_front_small_url || "" };
+    return name ? { name, brand: p.brands || "", image: p.image_front_small_url || "" } : null;
   } catch { return null; }
 }
 function scanBarcode(onCode) {
   if (!window.Html5Qrcode) { toast("Leitor indisponível. Verifique a internet."); return; }
   let scanner, done = false;
-  const close = openModal(`<h3>Aponte para o código de barras</h3>
+  openModal(`<h3>Aponte para o código de barras</h3>
     <div id="reader"></div>
     <label class="f">Ou digite o código</label>
     <div class="row"><input type="text" inputmode="numeric" id="manualCode"><button class="btn primary" id="manualOk">OK</button></div>
@@ -964,39 +1504,40 @@ function scanBarcode(onCode) {
     bg.addEventListener("closing", () => { if (scanner) { try { scanner.stop().catch(() => {}); } catch {} } });
     const F = window.Html5QrcodeSupportedFormats;
     scanner = new Html5Qrcode("reader", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF], verbose: false });
-    scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 260, height: 120 } },
-      (text) => finish(text.trim()), () => {})
+    scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 260, height: 120 } }, (text) => finish(text.trim()), () => {})
       .catch(() => { m.querySelector("#reader").innerHTML = `<div class="banner">Não consegui abrir a câmera. Permita o acesso à câmera ou digite o código abaixo.</div>`; scanner = null; });
   });
-  return close;
 }
 
-// ---------- Família (grupos, convites, membros) ----------
+// =====================================================================
+// FAMÍLIA
+// =====================================================================
 function groupCard(g) {
   const role = myRole(g), owner = role === "owner";
   const members = (g.memberIds || []).map((uid) => ({ uid, name: g.memberNames?.[uid] || "Sem nome", role: g.roles?.[uid] }));
   return `<div class="card">
-    <div class="row"><span class="dot" style="background:${esc(g.color)};width:14px;height:14px"></span><b class="grow">${esc(g.name)}</b><span class="muted small">você: ${ROLE_LABEL[role] || role}</span></div>
-    <div style="margin-top:8px">${members.map((mb) => `<div class="member"><span class="grow">${esc(mb.name)}${mb.uid === S.user.uid ? " (você)" : ""}</span>
-      ${owner && mb.uid !== S.user.uid ? `<select data-role="${g.id}/${mb.uid}" style="width:auto;padding:4px 8px"><option value="editor" ${mb.role === "editor" ? "selected" : ""}>editor</option><option value="viewer" ${mb.role === "viewer" ? "selected" : ""}>leitor</option></select>
-        <button class="btn small danger" data-kick="${g.id}/${mb.uid}">Remover</button>` : `<span class="muted small">${ROLE_LABEL[mb.role] || ""}</span>`}</div>`).join("")}
-      ${(g.inviteEmails || []).map((em) => `<div class="member muted"><span class="grow">✉️ ${esc(em)} (convidado)</span>${owner ? `<button class="btn small ghost" data-uninv="${g.id}/${esc(em)}">Cancelar</button>` : ""}</div>`).join("")}
+    <div class="row"><span class="dot" style="background:${esc(g.color)};width:14px;height:14px"></span><b class="grow ellipsis" style="font-size:16px">${esc(g.name)}</b>
+      <div class="avatars">${members.slice(0, 4).map((mb) => avatarHtml(mb.name, "", "sm")).join("")}</div></div>
+    <div style="margin-top:10px">${members.map((mb) => `<div class="member">${avatarHtml(mb.name, "", "sm")}<span class="grow ellipsis">${esc(mb.name)}${mb.uid === S.user.uid ? " <span class='muted'>(você)</span>" : ""}</span>
+      ${owner && mb.uid !== S.user.uid ? `<select data-role="${g.id}/${mb.uid}" style="width:auto;padding:5px 8px;font-size:13px"><option value="editor" ${mb.role === "editor" ? "selected" : ""}>editor</option><option value="viewer" ${mb.role === "viewer" ? "selected" : ""}>leitor</option></select>
+        <button class="btn small danger" data-kick="${g.id}/${mb.uid}">Remover</button>` : `<span class="pill ${mb.role === "owner" ? "brand" : ""}">${ROLE_LABEL[mb.role] || ""}</span>`}</div>`).join("")}
+      ${(g.inviteEmails || []).map((em) => `<div class="member muted"><div class="avatar sm" style="background:var(--bg2);color:var(--muted)">✉</div><span class="grow ellipsis">${esc(em)} · convidado</span>${owner ? `<button class="btn small ghost" data-uninv="${g.id}/${esc(em)}">Cancelar</button>` : ""}</div>`).join("")}
     </div>
-    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
-      ${owner ? `<button class="btn small" data-invite="${g.id}">+ Convidar</button><button class="btn small ghost" data-edit="${g.id}">Editar</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+      ${owner ? `<button class="btn small primary" data-invite="${g.id}">+ Convidar</button><button class="btn small" data-edit="${g.id}">Editar</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
     </div></div>`;
 }
 function renderFamilia() {
   const inv = S.invites;
   $("invBadge").textContent = inv.length; $("invBadge").classList.toggle("hidden", !inv.length);
   $("invitesArea").innerHTML = inv.length ? `<div class="section-title">Convites para você</div>` + inv.map((g) => `
-    <div class="card" style="border-color:var(--brand)">
-      <div><b>${esc(g.name)}</b> <span class="muted small">(${g.type === "calendar" ? "calendário" : "lista de compras"})</span></div>
-      <div class="muted small">de ${esc(g.memberNames?.[g.ownerId] || "alguém")}</div>
-      <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary small" data-acc="${g.id}">Aceitar</button><button class="btn ghost small" data-dec="${g.id}">Recusar</button></div>
+    <div class="card" style="border:2px solid var(--brand)">
+      <div class="row"><div style="font-size:26px">💌</div><div class="grow"><b>${esc(g.name)}</b> <span class="muted small">(${g.type === "calendar" ? "calendário" : "lista e estoque"})</span>
+      <div class="muted small">de ${esc(g.memberNames?.[g.ownerId] || "alguém")}</div></div></div>
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn primary small" data-acc="${g.id}">Aceitar</button><button class="btn ghost small" data-dec="${g.id}">Recusar</button></div>
     </div>`).join("") : "";
-  $("groupsCal").innerHTML = calendars().map(groupCard).join("") || `<div class="empty small">Nenhum calendário.</div>`;
-  $("groupsList").innerHTML = lists().map(groupCard).join("") || `<div class="empty small">Nenhuma lista.</div>`;
+  $("groupsCal").innerHTML = calendars().map(groupCard).join("") || `<div class="card empty">Nenhum calendário.</div>`;
+  $("groupsList").innerHTML = lists().map(groupCard).join("") || `<div class="card empty">Nenhuma lista.</div>`;
   const root = $("tab-familia");
   root.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => acceptInvite(b.dataset.acc));
   root.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => declineInvite(b.dataset.dec));
@@ -1027,6 +1568,7 @@ async function acceptInvite(gid) {
   const uid = S.user.uid;
   try {
     await updateDoc(doc(db, "groups", gid), { memberIds: arrayUnion(uid), [`roles.${uid}`]: "editor", [`memberNames.${uid}`]: S.myName, inviteEmails: arrayRemove(S.myEmail) });
+    logAction("convite_aceito", S.invites.find((g) => g.id === gid)?.name || "");
     toast("Convite aceito!");
   } catch (e) { toast(errMsg(e)); }
 }
@@ -1046,9 +1588,9 @@ function inviteModal(g) {
       if (em === S.myEmail) { toast("Esse é o seu próprio e-mail."); return; }
       try {
         await updateDoc(doc(db, "groups", g.id), { inviteEmails: arrayUnion(em) });
+        logAction("convite_enviado", `${em} → ${g.name}`);
         close();
-        const link = location.origin + location.pathname;
-        const msg = `Oi! Te convidei para "${g.name}" no App Família. Entre por aqui com o e-mail ${em}: ${link}`;
+        const msg = `Oi! Te convidei para "${g.name}" no App Família. Entre por aqui com o e-mail ${em}: ${location.origin + location.pathname}`;
         if (navigator.share) navigator.share({ text: msg }).catch(() => {});
         else { navigator.clipboard?.writeText(msg); toast("Convite criado. Mensagem copiada para enviar no WhatsApp.", 4000); }
       } catch (e) { toast(errMsg(e)); }
@@ -1058,9 +1600,11 @@ function inviteModal(g) {
 function groupModal(g, type) {
   const isNew = !g;
   type = g?.type || type;
-  let color = g?.color || COLORS[(S.groups.length) % COLORS.length];
-  openModal(`<h3>${isNew ? (type === "calendar" ? "Novo calendário" : "Nova lista") : "Editar " + (type === "calendar" ? "calendário" : "lista")}</h3>
-    <label class="f">Nome</label><input type="text" id="gName" value="${esc(g?.name || "")}" placeholder="${type === "calendar" ? "Ex.: Família, Igreja, Escola" : "Ex.: Mercado, Farmácia"}">
+  let color = g?.color || COLORS[S.groups.length % COLORS.length];
+  const what = type === "calendar" ? "calendário" : "lista";
+  openModal(`<h3>${isNew ? (type === "calendar" ? "Novo calendário" : "Nova lista") : "Editar " + what}</h3>
+    ${type === "list" ? `<p class="muted small" style="margin:0">Cada lista tem sua lista de compras e seu estoque, compartilhados com os mesmos membros.</p>` : ""}
+    <label class="f">Nome</label><input type="text" id="gName" value="${esc(g?.name || "")}" placeholder="${type === "calendar" ? "Ex.: Família, Igreja, Escola" : "Ex.: Casa, Mercado, Farmácia"}">
     <label class="f">Cor</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === color ? "on" : ""}" data-c="${c}" style="background:${c}"></button>`).join("")}</div>
     <div class="actions">
       ${!isNew ? `<button class="btn danger" id="gDel" style="margin-right:auto">Excluir</button>` : ""}
@@ -1070,25 +1614,18 @@ function groupModal(g, type) {
     m.querySelector("#gOk").onclick = async () => {
       const name = m.querySelector("#gName").value.trim();
       if (!name) { toast("Dê um nome."); return; }
-      try {
-        if (isNew) await createGroup(type, name, color); else await updateDoc(doc(db, "groups", g.id), { name, color });
-        close();
-      } catch (e) { toast(errMsg(e)); }
+      try { if (isNew) await createGroup(type, name, color); else await updateDoc(doc(db, "groups", g.id), { name, color }); close(); }
+      catch (e) { toast(errMsg(e)); }
     };
     if (!isNew) m.querySelector("#gDel").onclick = async () => {
-      if (!(await confirmBox(`Excluir "${g.name}" para todos os membros? ${type === "calendar" ? "Os eventos" : "Os itens"} deixarão de aparecer.`, "Excluir"))) return;
+      if (!(await confirmBox(`Excluir "${g.name}" para todos os membros? Todo o conteúdo será apagado.`, "Excluir"))) return;
       try {
-        const subs = type === "calendar" ? ["events"] : ["items", "prices"];
+        const subs = type === "calendar" ? ["events"] : ["items", "prices", "stock", "moves"];
         for (const s of subs) {
           const snap = await getDocs(collection(db, "groups", g.id, s));
-          for (let i = 0; i < snap.docs.length; i += 400) {
-            const b = writeBatch(db);
-            snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
-            await b.commit();
-          }
+          for (let i = 0; i < snap.docs.length; i += 400) { const b = writeBatch(db); snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
         }
-        await deleteDoc(doc(db, "groups", g.id));
-        close();
+        await deleteDoc(doc(db, "groups", g.id)); close();
       } catch (e) { toast(errMsg(e)); }
     };
   });
@@ -1096,22 +1633,155 @@ function groupModal(g, type) {
 $("btnNewCal").onclick = () => groupModal(null, "calendar");
 $("btnNewList").onclick = () => groupModal(null, "list");
 
-// ---------- Navegação ----------
-const TITLES = { agenda: "Agenda", compras: "Compras", familia: "Família" };
+// =====================================================================
+// ADMINISTRADOR
+// =====================================================================
+const A = { users: [], logs: [], groups: [], adminEmails: [], loaded: false };
+async function loadAdmin() {
+  if (!S.isAdmin) return;
+  $("admUpdated").textContent = "Carregando…";
+  try {
+    const since = Timestamp.fromDate(addDays(new Date(), -14));
+    const [uSnap, lSnap, gSnap, cfg, nEv, nIt, nSt] = await Promise.all([
+      getDocs(collection(db, "users")),
+      getDocs(query(collection(db, "logs"), where("at", ">=", since), orderBy("at", "desc"), limit(1500))),
+      getDocs(collection(db, "groups")),
+      getDoc(doc(db, "config", "app")),
+      getCountFromServer(collectionGroup(db, "events")).then((r) => r.data().count).catch(() => "—"),
+      getCountFromServer(collectionGroup(db, "items")).then((r) => r.data().count).catch(() => "—"),
+      getCountFromServer(collectionGroup(db, "stock")).then((r) => r.data().count).catch(() => "—"),
+    ]);
+    A.users = uSnap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+    A.logs = lSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    A.groups = gSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    A.adminEmails = cfg.data()?.adminEmails || [];
+    A.counts = { nEv, nIt, nSt };
+    A.loaded = true;
+    renderAdmin();
+  } catch (e) { $("admUpdated").textContent = "Erro: " + errMsg(e); }
+}
+function renderAdmin() {
+  if (!A.loaded) return;
+  const now = Date.now(), day = 86400000;
+  const seen = (u) => tsDate(u.lastSeen)?.getTime() || 0;
+  const active = (ms) => A.users.filter((u) => now - seen(u) <= ms).length;
+  const todayStart = parseYmd(ymd(new Date())).getTime();
+  const tile = (n, l, cls = "") => `<div class="stat ${cls}"><b>${n}</b><span>${l}</span></div>`;
+  $("admUpdated").textContent = "Atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  $("admStats1").innerHTML = tile(A.users.length, "Usuários", "brand") + tile(A.users.filter((u) => seen(u) >= todayStart).length, "Ativos hoje", "ok") + tile(active(7 * day), "Ativos 7 dias");
+  $("admStats2").innerHTML = tile(A.groups.filter((g) => g.type === "calendar").length + " / " + A.counts.nEv, "Calendários / eventos") +
+    tile(A.groups.filter((g) => g.type === "list").length + " / " + A.counts.nIt, "Listas / itens") + tile(A.counts.nSt, "Itens no estoque");
+  // Gráfico de acessos (pessoas diferentes por dia)
+  const days = [...Array(14)].map((_, i) => ymd(addDays(new Date(), i - 13)));
+  const perDay = Object.fromEntries(days.map((d) => [d, new Set()]));
+  A.logs.forEach((l) => { const d = tsDate(l.at); if (d) { const k = ymd(d); perDay[k]?.add(l.uid); } });
+  const vals = days.map((d) => perDay[d].size), max = Math.max(1, ...vals);
+  $("admChart").innerHTML = days.map((d, i) => `<div class="col" title="${parseYmd(d).toLocaleDateString("pt-BR")}: ${vals[i]} pessoa(s)"><em>${vals[i] || ""}</em><i style="height:${vals[i] / max * 80}%"></i><span>${parseYmd(d).getDate()}</span></div>`).join("");
+  // Usuários
+  const users = [...A.users].sort((a, b) => seen(b) - seen(a));
+  $("admUserCount").textContent = users.length;
+  const isAdm = (u) => u.uid === SUPER_ADMIN_UID || A.adminEmails.includes((u.email || "").toLowerCase());
+  $("admUsers").innerHTML = users.map((u) => {
+    const nGroups = A.groups.filter((g) => (g.memberIds || []).includes(u.uid)).length;
+    const nActs = A.logs.filter((l) => l.uid === u.uid).length;
+    return `<div class="card">
+      <div class="row">${avatarHtml(u.name, u.photo)}<div class="grow"><b>${esc(u.name || "Sem nome")}</b>
+        ${isAdm(u) ? `<span class="pill brand">admin</span>` : ""}${u.blocked ? ` <span class="pill danger">bloqueado</span>` : ""}
+        <div class="muted small ellipsis">${esc(u.email || "")}</div></div></div>
+      <div class="grid2 small" style="margin-top:10px;row-gap:4px">
+        <div><span class="muted">Último acesso</span><br><b>${ago(tsDate(u.lastSeen))}</b></div>
+        <div><span class="muted">Aparelho</span><br><b>${esc(u.lastDevice || "—")}</b></div>
+        <div><span class="muted">Cadastro</span><br><b>${tsDate(u.createdAt)?.toLocaleDateString("pt-BR") || "—"}</b></div>
+        <div><span class="muted">Acessos · ações (14d)</span><br><b>${u.accessCount || 0} · ${nActs}</b></div>
+        <div><span class="muted">Grupos</span><br><b>${nGroups}</b></div>
+        <div><span class="muted">Versão / login</span><br><b>${esc(u.appVersion || "—")} · ${esc((u.provider || "").replace(".com", ""))}</b></div>
+      </div>
+      ${u.uid !== SUPER_ADMIN_UID && u.uid !== S.user.uid ? `<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+        <button class="btn small ${u.blocked ? "" : "danger"}" data-block="${u.uid}">${u.blocked ? "🔓 Liberar acesso" : "🔒 Bloquear acesso"}</button>
+        <button class="btn small" data-adm="${u.uid}">${A.adminEmails.includes((u.email || "").toLowerCase()) ? "Remover admin" : "Tornar admin"}</button>
+        <button class="btn small ghost" data-ulog="${u.uid}">Ver atividade</button></div>` : `<div class="row" style="margin-top:12px"><button class="btn small ghost" data-ulog="${u.uid}">Ver atividade</button></div>`}
+    </div>`;
+  }).join("") || `<div class="card empty">Nenhum usuário.</div>`;
+  $("admUsers").querySelectorAll("[data-block]").forEach((b) => b.onclick = () => toggleBlock(A.users.find((u) => u.uid === b.dataset.block)));
+  $("admUsers").querySelectorAll("[data-adm]").forEach((b) => b.onclick = () => toggleAdmin(A.users.find((u) => u.uid === b.dataset.adm)));
+  $("admUsers").querySelectorAll("[data-ulog]").forEach((b) => b.onclick = () => { $("admLogFilter").value = b.dataset.ulog; renderAdminLogs(); $("admLogs").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  // Filtro de atividades
+  const sel = $("admLogFilter").value || "";
+  $("admLogFilter").innerHTML = `<option value="">Todos</option>` + users.map((u) => `<option value="${u.uid}" ${u.uid === sel ? "selected" : ""}>${esc(u.name || u.email)}</option>`).join("");
+  renderAdminLogs();
+  // Grupos
+  const nameOf = (uid) => A.users.find((u) => u.uid === uid)?.name || "—";
+  $("admGroups").innerHTML = A.groups.sort((a, b) => (a.type + a.name).localeCompare(b.type + b.name)).map((g) =>
+    `<div class="item" style="cursor:default"><span class="dot" style="background:${esc(g.color)};width:12px;height:12px"></span>
+      <div class="grow"><div class="name ellipsis">${esc(g.name)}</div><div class="muted small">${g.type === "calendar" ? "Calendário" : "Lista/estoque"} · dono: ${esc(g.memberNames?.[g.ownerId] || nameOf(g.ownerId))}</div></div>
+      <span class="pill">${(g.memberIds || []).length} membro(s)</span>${(g.inviteEmails || []).length ? `<span class="pill warn">${g.inviteEmails.length} convite(s)</span>` : ""}</div>`).join("") || `<div class="empty">Nenhum.</div>`;
+  $("admSystem").innerHTML = `<b>Sistema</b><div class="muted small" style="margin-top:6px;line-height:1.8">
+    Versão do app: <b>${APP_VERSION}</b> · publicada em ${esc(APP_BUILD)}<br>
+    Projeto Firebase: app-familia-sda (plano gratuito Spark)<br>
+    Endereço: ${esc(location.origin + location.pathname)}<br>
+    Registros carregados (14 dias): ${A.logs.length}<br>
+    Administradores extras: ${A.adminEmails.length ? A.adminEmails.map(esc).join(", ") : "nenhum"}</div>`;
+}
+function renderAdminLogs() {
+  const f = $("admLogFilter").value;
+  const logs = A.logs.filter((l) => !f || l.uid === f).slice(0, 80);
+  $("admLogs").innerHTML = logs.length ? logs.map((l) => `<div class="log">${avatarHtml(l.name, "", "sm")}<div class="grow">
+      <div><b>${esc(l.name || "")}</b> ${esc(ACTION_LABEL[l.action] || l.action)}${l.detail ? ` <span class="muted">· ${esc(l.detail)}</span>` : ""}</div>
+      <div class="muted small">${fmtDT(tsDate(l.at))} · ${esc(l.device || "")}</div></div></div>`).join("") : `<div class="empty">Nenhuma atividade.</div>`;
+}
+$("admLogFilter").onchange = renderAdminLogs;
+$("admRefresh").onclick = loadAdmin;
+async function toggleBlock(u) {
+  const blocking = !u.blocked;
+  if (!(await confirmBox(blocking ? `Bloquear o acesso de ${u.name || u.email}? A pessoa não conseguirá mais usar o app até você liberar.` : `Liberar o acesso de ${u.name || u.email}?`, blocking ? "Bloquear" : "Liberar", blocking))) return;
+  try {
+    await updateDoc(doc(db, "users", u.uid), { blocked: blocking, blockedAt: blocking ? serverTimestamp() : null, blockedBy: blocking ? S.myName : null });
+    logAction(blocking ? "usuario_bloqueado" : "usuario_liberado", u.name || u.email);
+    toast(blocking ? "Acesso bloqueado." : "Acesso liberado."); loadAdmin();
+  } catch (e) { toast(errMsg(e)); }
+}
+async function toggleAdmin(u) {
+  const em = (u.email || "").toLowerCase(); if (!em) return;
+  const making = !A.adminEmails.includes(em);
+  if (!(await confirmBox(making ? `Tornar ${u.name || em} administrador? Ele verá este painel e poderá bloquear pessoas.` : `Remover ${u.name || em} dos administradores?`, making ? "Tornar admin" : "Remover", !making))) return;
+  try {
+    await setDoc(doc(db, "config", "app"), { adminEmails: making ? arrayUnion(em) : arrayRemove(em) }, { merge: true });
+    logAction("admin_alterado", (making ? "+ " : "− ") + em);
+    loadAdmin();
+  } catch (e) { toast(errMsg(e)); }
+}
+$("admPurge").onclick = async () => {
+  if (!(await confirmBox("Apagar os registros de atividade com mais de 90 dias?", "Apagar"))) return;
+  try {
+    const old = await getDocs(query(collection(db, "logs"), where("at", "<", Timestamp.fromDate(addDays(new Date(), -90))), limit(450)));
+    const b = writeBatch(db); old.docs.forEach((d) => b.delete(d.ref)); await b.commit();
+    toast(`${old.size} registro(s) apagado(s).`);
+  } catch (e) { toast(errMsg(e)); }
+};
+
+// =====================================================================
+// NAVEGAÇÃO
+// =====================================================================
+const TITLES = { agenda: "Agenda", compras: "Compras", estoque: "Estoque", familia: "Família", admin: "Administração" };
 function setTab(t) {
   S.tab = t;
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-  ["agenda", "compras", "familia"].forEach((x) => $("tab-" + x).classList.toggle("hidden", x !== t));
+  Object.keys(TITLES).forEach((x) => $("tab-" + x).classList.toggle("hidden", x !== t));
   $("pageTitle").textContent = TITLES[t];
-  $("fab").classList.toggle("hidden", t === "familia");
+  $("fab").classList.toggle("hidden", t === "familia" || t === "admin");
   window.scrollTo(0, 0);
+  if (t === "admin" && !A.loaded) loadAdmin();
 }
 document.querySelectorAll("nav.tabs button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
 $("fab").onclick = () => {
-  if (S.tab === "agenda") eventModal(null);
-  else if (S.tab === "compras") { const g = groupById(S.currentList); if (g && canEdit(g)) itemModal(null); else toast(g ? "Você é leitor nesta lista." : "Crie uma lista na aba Família."); }
+  if (S.tab === "agenda") return eventModal(null);
+  const g = groupById(S.currentList);
+  if (!g) return toast("Crie uma lista na aba Família.");
+  if (!canEdit(g)) return toast("Você é leitor nesta lista.");
+  if (S.tab === "compras") itemModal(null);
+  else if (S.tab === "estoque") stockModal(null);
 };
-function renderAll() { renderAgenda(); renderCompras(); renderFamilia(); updateNotifBtn(); }
+function renderAll() { renderAgenda(); renderCompras(); renderEstoque(); renderFamilia(); updateNotifBtn(); }
 </script>
 </body>
 </html>

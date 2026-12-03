@@ -11,17 +11,60 @@ service cloud.firestore {
     function verified() {
       return signedIn() && request.auth.token.email_verified == true;
     }
+    // Administrador principal (Sidnei)
+    function superAdmin() {
+      return signedIn() && request.auth.uid == 'fc8n8JgSaJToe3Jq1xzjfgnvQlo2';
+    }
+    // Outros administradores ficam em config/app.adminEmails
+    function isAdmin() {
+      return superAdmin() || (verified()
+        && exists(/databases/$(database)/documents/config/app)
+        && myEmail() in get(/databases/$(database)/documents/config/app).data.get('adminEmails', []));
+    }
+    function blocked() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('blocked', false) == true;
+    }
+    function active() {
+      return signedIn() && !blocked();
+    }
+
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Perfil e dados de uso de cada pessoa
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && !('blocked' in request.resource.data);
+      allow update: if (signedIn() && request.auth.uid == uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked']))
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Registro de atividades (só o administrador lê)
+    match /logs/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
+    // Contagens do painel do administrador
+    match /{path=**}/events/{id} { allow read: if isAdmin(); }
+    match /{path=**}/items/{id} { allow read: if isAdmin(); }
+    match /{path=**}/stock/{id} { allow read: if isAdmin(); }
 
     // Cada calendário ou lista é um "grupo"
     match /groups/{gid} {
       function isMember() {
-        return signedIn() && request.auth.uid in resource.data.memberIds;
+        return active() && request.auth.uid in resource.data.memberIds;
       }
       function isOwner() {
-        return signedIn() && resource.data.roles[request.auth.uid] == 'owner';
+        return active() && resource.data.roles[request.auth.uid] == 'owner';
       }
       function invited() {
-        return verified() && myEmail() in resource.data.inviteEmails;
+        return verified() && !blocked() && myEmail() in resource.data.inviteEmails;
       }
       function changed() {
         return request.resource.data.diff(resource.data).affectedKeys();
@@ -30,23 +73,19 @@ service cloud.firestore {
         return request.resource.data[field].diff(resource.data[field]).affectedKeys().hasOnly([request.auth.uid]);
       }
 
-      allow read: if isMember() || invited();
+      allow read: if isMember() || invited() || isAdmin();
 
-      allow create: if signedIn()
+      allow create: if active()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
         && request.resource.data.roles.keys().hasOnly([request.auth.uid])
         && request.resource.data.roles[request.auth.uid] == 'owner'
         && request.resource.data.type in ['calendar', 'list'];
 
-      // Dono altera tudo (nome, cor, convites, papéis, remover membros),
-      // mas não pode mudar o tipo nem o dono
       allow update: if (isOwner()
           && request.resource.data.type == resource.data.type
           && request.resource.data.ownerId == resource.data.ownerId
           && request.resource.data.roles[resource.data.ownerId] == 'owner')
-
-        // Aceitar convite: entra como editor e sai da lista de convidados
         || (invited()
           && changed().hasOnly(['memberIds', 'roles', 'memberNames', 'inviteEmails'])
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([request.auth.uid].toSet())
@@ -54,13 +93,9 @@ service cloud.firestore {
           && request.resource.data.roles[request.auth.uid] == 'editor'
           && onlyMyKey('memberNames')
           && request.resource.data.inviteEmails.toSet() == resource.data.inviteEmails.toSet().difference([myEmail()].toSet()))
-
-        // Recusar convite
         || (invited()
           && changed().hasOnly(['inviteEmails'])
           && request.resource.data.inviteEmails.toSet() == resource.data.inviteEmails.toSet().difference([myEmail()].toSet()))
-
-        // Sair do grupo (quem não é dono)
         || (isMember() && !isOwner()
           && changed().hasOnly(['memberIds', 'roles', 'memberNames'])
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([request.auth.uid].toSet())
@@ -68,16 +103,16 @@ service cloud.firestore {
 
       allow delete: if isOwner();
 
-      // Eventos, itens da lista e histórico de preços
+      // Eventos, itens da lista, preços, estoque e movimentações
       match /{sub}/{docId} {
         function grp() {
           return get(/databases/$(database)/documents/groups/$(gid)).data;
         }
-        allow read: if signedIn() && request.auth.uid in grp().memberIds;
-        allow create, update: if signedIn()
+        allow read: if active() && request.auth.uid in grp().memberIds;
+        allow create, update: if active()
           && grp().roles[request.auth.uid] in ['owner', 'editor']
-          && sub in ['events', 'items', 'prices'];
-        allow delete: if signedIn() && grp().roles[request.auth.uid] in ['owner', 'editor'];
+          && sub in ['events', 'items', 'prices', 'stock', 'moves'];
+        allow delete: if active() && grp().roles[request.auth.uid] in ['owner', 'editor'];
       }
     }
   }
