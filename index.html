@@ -497,10 +497,15 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.14.0";
-const APP_BUILD = "03/12/2026 14:45";
+const APP_VERSION = "1.14.1";
+const APP_BUILD = "03/12/2026 14:55";
 const CHANGELOG = [
-  { v: "1.14.0", d: APP_BUILD, items: [
+  { v: "1.14.1", d: APP_BUILD, items: [
+    "Cupom: mostra o código de cada item (código de barras ▥ ou código interno da loja)",
+    "Código de barras do cupom fica guardado no produto (lista, estoque e catálogo da família)",
+    "Código interno da loja é lembrado: na próxima compra na mesma loja o item é reconhecido pelo código",
+  ] },
+  { v: "1.14.0", d: "03/12/2026 14:45", items: [
     "🧾 Ler cupom fiscal pela foto (inteligência artificial lê itens e valores) ou pelo QR Code (onde a Sefaz permitir)",
     "Tela de conferência: marca os itens como comprados na lista com o preço pago, adiciona os que não estavam e dá entrada no estoque",
     "Preços do cupom vão para o Comparar preços; o app aprende os nomes do cupom (ex.: BANANA PRATA KG → Banana) e o nome da loja",
@@ -2153,12 +2158,14 @@ function receiptStart() {
 }
 async function receiptReview(r) {
   const listId = S.currentList;
+  r.cnpj = String(r.cnpj || "").replace(/\D/g, "");
   const rows = rcNormalize(r);
   if (!rows.length) return toast("Nenhum item encontrado no cupom.");
   const prices = await getPrices(listId).catch(() => []);
   const alias = {}; let storeName = "", already = null;
   for (const p of prices) {
     if (p.rkey && p.name && !alias[p.rkey]) alias[p.rkey] = p.name;
+    if (p.cnpj && p.rcode && p.name && !alias["c:" + p.cnpj + ":" + p.rcode]) alias["c:" + p.cnpj + ":" + p.rcode] = p.name;
     if (r.cnpj && p.cnpj === r.cnpj && p.store && !storeName) storeName = p.store;
     if (r.chave && p.receiptKey === r.chave) already = p;
   }
@@ -2167,7 +2174,7 @@ async function receiptReview(r) {
   const pendingItems = S.items.filter((i) => !i.receiptKey).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)), usedItems = new Set(), usedStock = new Set();
   const byCode = (arr, code) => code && code.length >= 8 && validGtin(code) ? arr.find((x) => x.barcode && gtinVariants(code).includes(x.barcode)) : null;
   for (const row of rows) {
-    const ak = alias[normKey(row.desc)];
+    const ak = (r.cnpj && row.code && alias["c:" + r.cnpj + ":" + row.code]) || alias[normKey(row.desc)];
     const pick = (arr, used) => {
       let f = byCode(arr, row.code);
       if (!f && ak) f = arr.find((x) => normKey(x.name) === normKey(ak));
@@ -2210,6 +2217,7 @@ async function receiptReview(r) {
             <input type="text" data-name="${i}" value="${esc(x.name)}" style="margin:6px 0;padding:7px 10px;font-weight:650" ${x.on ? "" : "disabled"}>
             <div class="row small" style="gap:6px;flex-wrap:wrap">
               <span class="muted">${numStr(x.qty)} ${esc(x.unit)} × ${money(x.price)}</span>
+              ${x.code ? (validGtin(x.code) ? `<span class="pill" title="Código de barras: fica guardado no produto">▥ ${esc(x.code)}</span>` : `<span class="pill" title="Código interno da loja: o app usa para reconhecer o item nas próximas compras nesta loja" style="opacity:.75">cód. loja ${esc(x.code)}</span>`) : ""}
               ${x.item ? `<span class="pill ok">🛒 ${x.item.done ? "já marcado na lista" : "na lista"}</span>` : ""}${x.item?.done && x.item?.stocked ? `<span class="pill">📦 já somado no estoque</span>` : ""}${x.stock ? `<span class="pill brand">📦 estoque: ${numStr(x.stock.qty)} ${esc(x.stock.unit || "un")}</span>` : ""}
             </div>
             <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
@@ -2241,7 +2249,10 @@ async function receiptReview(r) {
           const barcode = validGtin(x.code) ? x.code : (x.item?.barcode || x.stock?.barcode || "");
           let stocked = false;
           if (x.toStock) {
-            if (x.stock) await adjustStock(x.stock, x.qty, "compra (cupom)", true);
+            if (x.stock) {
+              await adjustStock(x.stock, x.qty, "compra (cupom)", true);
+              if (!x.stock.barcode && validGtin(x.code)) await updateDoc(doc(db, "groups", listId, "stock", x.stock.id), { barcode: x.code, key: "cb:" + x.code });
+            }
             else await createStock({ name, barcode, photo: x.item?.photo || "", imageUrl: x.item?.imageUrl || "", qty: x.qty, unit: x.unit, minQty: 0, location: "Despensa", expiry: "", notes: "" }, "compra (cupom)");
             stocked = true; toStock++;
           }
@@ -2255,7 +2266,7 @@ async function receiptReview(r) {
           }
           await addDoc(collection(db, "groups", listId, "prices"), {
             key: priceKey({ barcode, name }), name, barcode, price: x.price, unit: x.unit, store, date: serverTimestamp(), byName: S.myName,
-            rkey: normKey(x.desc), rname: x.desc, cnpj: r.cnpj || "", receiptKey: r.chave || "", purchaseDate: r.data || "",
+            rkey: normKey(x.desc), rname: x.desc, rcode: x.code || "", cnpj: r.cnpj || "", receiptKey: r.chave || "", purchaseDate: r.data || "",
           });
           if (barcode) catalogSave({ name, barcode, unit: x.unit });
         }
