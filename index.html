@@ -37,6 +37,11 @@
     --shadow: 0 1px 2px rgba(0,0,0,.3); --nav: rgba(23,26,36,.92);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { overflow-x: hidden; overscroll-behavior-x: none; width: 100%; max-width: 100%; }
+  body { position: relative; touch-action: pan-y pinch-zoom; }
+  main, .card, .hero, .stats, .grid2, .addbar, .chips, .row { max-width: 100%; }
+  .grid2 > *, .stats > *, .row > * { min-width: 0; }
+  img, video, canvas, table { max-width: 100%; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased; }
   button, input, select, textarea { font: inherit; color: inherit; }
   .hidden { display: none !important; }
@@ -44,7 +49,7 @@
 
   /* ---------- Estrutura ---------- */
   header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-  .top-in { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 18px 10px; display: flex; align-items: center; gap: 12px; }
+  .top-in { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px 10px; display: flex; align-items: center; gap: 12px; }
   .top-title { flex: 1; min-width: 0; }
   .top-title .eyebrow { font-size: 12.5px; color: var(--muted); }
   .top-title h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; line-height: 1.15; }
@@ -53,15 +58,15 @@
   .avatar.sm { width: 30px; height: 30px; font-size: 12px; }
   .round-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink2); position: relative; }
   .round-btn svg { width: 20px; height: 20px; }
-  main { max-width: 680px; margin: 0 auto; padding: 4px 18px calc(110px + env(safe-area-inset-bottom)); }
+  main { max-width: 680px; margin: 0 auto; padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
 
-  nav.tabs { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(560px, calc(100% - 20px)); display: flex; gap: 2px; padding: 6px; background: var(--nav); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.12); }
+  nav.tabs { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 2px; padding: 6px max(8px, calc((100% - 580px) / 2)) calc(6px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(0,0,0,.06); }
   nav.tabs button { flex: 1; border: 0; background: none; padding: 7px 0 5px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; position: relative; min-width: 0; }
   nav.tabs button svg { width: 22px; height: 22px; }
   nav.tabs button.on { background: var(--soft); color: var(--soft-ink); }
   .badge { position: absolute; top: 2px; right: calc(50% - 20px); background: var(--danger); color: #fff; border-radius: 10px; font-size: 10px; min-width: 17px; height: 17px; display: flex; align-items: center; justify-content: center; padding: 0 4px; font-weight: 700; }
 
-  .fab { position: fixed; z-index: 9; right: max(18px, calc(50% - 322px)); bottom: calc(92px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 20px; border: 0; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 45%, transparent); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .fab { position: fixed; z-index: 9; right: max(16px, calc(50% - 322px)); bottom: calc(84px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 20px; border: 0; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 45%, transparent); cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .fab svg { width: 28px; height: 28px; }
 
   /* ---------- Componentes ---------- */
@@ -94,7 +99,7 @@
   .chip { flex: none; border: 1.5px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--ink2); }
   .chip.on { border-color: transparent; background: var(--ink); color: var(--bg); }
   .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
-  .section-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 22px 2px 10px; display: flex; align-items: center; gap: 8px; }
+  .section-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 22px 2px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .section-title .grow { flex: 1; }
   .count { background: var(--bg2); color: var(--muted); border-radius: 999px; font-size: 11.5px; padding: 1px 8px; }
   .empty { text-align: center; color: var(--muted); padding: 26px 10px; font-size: 14px; }
@@ -183,6 +188,8 @@
   .stepper .q small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-top: -3px; }
   .best { color: var(--ok); font-weight: 700; }
   table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .modal { overflow-x: hidden; }
+  .modal div[style*="overflow-x:auto"] { max-width: 100%; }
   table.cmp td, table.cmp th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
   table.cmp th { color: var(--muted); font-weight: 700; font-size: 12px; }
 
@@ -235,7 +242,7 @@
   .photo-prev { width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; background: var(--bg2); margin-top: 6px; }
   #reader { width: 100%; }
   #reader video { width: 100% !important; display: block; object-fit: cover; }
-  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 14px; z-index: 50; font-size: 14px; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.2); animation: up .2s; }
+  .toast { position: fixed; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(150px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 14px; z-index: 50; font-size: 14px; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.2); animation: up .2s; }
   .banner { background: var(--warn-soft); color: var(--ink2); border-radius: 14px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; }
   .changelog h4 { margin: 14px 0 2px; font-size: 15px; }
   .changelog ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink2); }
@@ -440,10 +447,14 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.4.0";
-const APP_BUILD = "02/12/2026 23:01";
+const APP_VERSION = "1.4.1";
+const APP_BUILD = "02/12/2026 23:32";
 const CHANGELOG = [
-  { v: "1.4.0", d: APP_BUILD, items: [
+  { v: "1.4.1", d: APP_BUILD, items: [
+    "Tela não escorrega mais para os lados no celular",
+    "Menu de baixo fixo e encostado no rodapé: o conteúdo não aparece mais por baixo dele",
+  ] },
+  { v: "1.4.0", d: "02/12/2026 23:01", items: [
     "Câmera mais sensível: lê a imagem inteira em alta resolução, com foco contínuo, zoom e lanterna (Android), sem precisar encostar no produto",
     "Foto do código: usa a câmera do celular, que foca melhor, e lê o código na foto",
     "Identificação pela foto com inteligência artificial (Gemini): reconhece nome, marca e tamanho pela embalagem",
