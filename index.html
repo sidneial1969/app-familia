@@ -186,7 +186,8 @@
   .ev .chk.on { background: var(--ok); border-color: var(--ok); color: #fff; }
   .ev .post { border: 0; background: var(--bg2); border-radius: 8px; font-size: 12px; padding: 3px 7px; cursor: pointer; color: var(--ink2); white-space: nowrap; }
   .ev.done .t { text-decoration: line-through; color: var(--muted); }
-  .ev.done { opacity: .7; }
+  .ev.done { opacity: .75; }
+  .lg { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
   .ev .late { color: var(--warn); font-weight: 700; }
   .ev .date-box { width: 50px; flex: none; text-align: center; border-radius: 12px; background: var(--bg2); padding: 4px 0; }
   .ev .date-box b { display: block; font-size: 18px; line-height: 1.1; }
@@ -490,10 +491,14 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.12.0";
-const APP_BUILD = "03/12/2026 12:10";
+const APP_VERSION = "1.12.1";
+const APP_BUILD = "03/12/2026 12:20";
 const CHANGELOG = [
-  { v: "1.12.0", d: APP_BUILD, items: [
+  { v: "1.12.1", d: APP_BUILD, items: [
+    "Cores na agenda: 🟢 cumprido, 🟡 adiado, 🔴 não cumprido (bolinhas do calendário e barrinha do compromisso), com legenda",
+    "No dia original de um compromisso adiado aparece \"↪️ adiado para…\"",
+  ] },
+  { v: "1.12.0", d: "03/12/2026 12:10", items: [
     "Agenda: botão ✓ para marcar o compromisso como cumprido (fica riscado; mostra quem marcou)",
     "Agenda: botão ⏰ Adiar (1 hora, amanhã, depois de amanhã, 1 semana ou outra data). Em compromisso que se repete, adia só aquele dia",
     "Compromisso que passou e não foi marcado aparece como ⏳ não cumprido",
@@ -1104,6 +1109,20 @@ function isPast(e) {
   const now = new Date(), hm = pad(now.getHours()) + ":" + pad(now.getMinutes());
   return (e.end || e.start || "23:59") < hm;
 }
+const ST_COLOR = { done: "#22c55e", post: "#eab308", late: "#ef4444" };
+function evStatus(e) {
+  if (e._ghost) return "post";
+  if (isDone(e)) return "done";
+  if (isPast(e)) return "late";
+  if (e.postponedFrom) return "post";
+  return "";
+}
+const evColor = (e) => ST_COLOR[evStatus(e)] || e.color;
+// Marca o dia original de um compromisso adiado (amarelo)
+function ghostsFor(list) {
+  return list.filter((e) => e.postponedFrom && e.postponedFrom !== e.date && !e._occ)
+    .map((e) => ({ ...e, date: e.postponedFrom, _ghost: true, _to: e.date }));
+}
 function findEv(cid, eid) {
   return (S.recur[cid] || []).find((x) => x.id === eid) || (S.events[cid] || []).find((x) => x.id === eid) || (S.upcoming[cid] || []).find((x) => x.id === eid);
 }
@@ -1181,6 +1200,13 @@ function postponeModal(key) {
 }
 function evCard(e, withDate = false) {
   const d = parseYmd(e.date);
+  if (e._ghost) {
+    const to = parseYmd(e._to);
+    return `<div class="ev done" data-ev="${e.calId}/${e.id}/${e._to}" data-src="${withDate ? "up" : "m"}" style="opacity:.85">
+      <div class="time"><b style="font-size:13px">↪️</b><span>adiado</span></div><div class="bar" style="background:${ST_COLOR.post}"></div>
+      <div class="grow"><div class="t">${esc(e.title)}</div>
+        <div class="muted small">${esc(e.calName)} · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado para ${to.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })}${!e.allDay && e.start ? " às " + esc(e.start) : ""}</span></div></div></div>`;
+  }
   const left = withDate
     ? `<div class="date-box"><b>${d.getDate()}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div>`
     : `<div class="time">${e.allDay ? `<b style="font-size:13px">Dia</b><span>inteiro</span>` : `<b>${esc(e.start || "")}</b><span>${esc(e.end || "")}</span>`}</div>`;
@@ -1188,9 +1214,11 @@ function evCard(e, withDate = false) {
   const done = isDone(e), key = `${e.calId}/${e.id}/${e.date}`;
   const cal = groupById(e.calId), ed = cal && canEdit(cal);
   const late = !done && isPast(e);
-  const doneTxt = done ? ` · ✅ cumprido${e.doneByName && !isRec(e) ? " por " + esc(e.doneByName) : ""}` : late ? ` · <span class="late">⏳ não cumprido</span>` : "";
+  const doneTxt = done ? ` · <span style="color:${ST_COLOR.done};font-weight:700">✅ cumprido${e.doneByName && !isRec(e) ? " por " + esc(e.doneByName) : ""}</span>`
+    : late ? ` · <span style="color:${ST_COLOR.late};font-weight:700">⏳ não cumprido</span>`
+    : e.postponedFrom ? ` · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado (era ${parseYmd(e.postponedFrom).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })})</span>` : "";
   return `<div class="ev ${done ? "done" : ""}" data-ev="${key}" data-src="${withDate ? "up" : "m"}">
-    ${left}<div class="bar" style="background:${esc(e.color)}"></div>
+    ${left}<div class="bar" style="background:${esc(evColor(e))}"></div>
     <div class="grow"><div class="t">${esc(e.title)}</div>
       <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}${isRec(e) ? " · 🔁" : ""}${doneTxt}</div></div>
     ${ed ? `<div class="acts"><button class="chk ${done ? "on" : ""}" data-done="${key}" title="${done ? "Desmarcar" : "Marcar como cumprido"}">✓</button>${done ? "" : `<button class="post" data-post="${key}" title="Adiar">⏰ Adiar</button>`}</div>`
@@ -1210,16 +1238,19 @@ function renderAgenda() {
   $("monthTitle").textContent = m.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }).replace(" de ", " ");
   const [start] = monthRange();
   const byDay = {};
-  visibleEvents().forEach((e) => (byDay[e.date] ||= []).push(e));
+  const vis = visibleEvents();
+  [...vis, ...ghostsFor(vis)].sort(evSort).forEach((e) => (byDay[e.date] ||= []).push(e));
   const today = ymd(new Date());
   let html = ["D", "S", "T", "Q", "Q", "S", "S"].map((w) => `<div class="wd">${w}</div>`).join("");
   for (let i = 0; i < 42; i++) {
     const d = addDays(start, i); const k = ymd(d);
     if (i === 35 && d.getMonth() !== m.getMonth()) break; // esconde a 6ª semana se vazia
-    const dots = (byDay[k] || []).slice(0, 3).map((e) => `<i style="background:${esc(e.color)}"></i>`).join("");
+    const dots = (byDay[k] || []).slice(0, 3).map((e) => `<i style="background:${esc(evColor(e))}"></i>`).join("");
     html += `<button class="d ${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === S.selDay ? "sel" : ""}" data-day="${k}"><span class="n">${d.getDate()}</span><span class="dots">${dots}</span></button>`;
   }
   $("monthGrid").innerHTML = html;
+  if (!$("calLegend")) $("monthGrid").insertAdjacentHTML("afterend", `<div id="calLegend" class="muted small" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:10px">
+    <span><i class="lg" style="background:${ST_COLOR.done}"></i>cumprido</span><span><i class="lg" style="background:${ST_COLOR.post}"></i>adiado</span><span><i class="lg" style="background:${ST_COLOR.late}"></i>não cumprido</span></div>`);
   $("monthGrid").querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { S.selDay = b.dataset.day; renderAgenda(); });
 
   const sel = parseYmd(S.selDay);
