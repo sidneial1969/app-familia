@@ -478,10 +478,15 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.11.0";
-const APP_BUILD = "03/12/2026 09:00";
+const APP_VERSION = "1.11.1";
+const APP_BUILD = "03/12/2026 09:10";
 const CHANGELOG = [
-  { v: "1.11.0", d: APP_BUILD, items: [
+  { v: "1.11.1", d: APP_BUILD, items: [
+    "Botões com nomes claros: ✏️ Nome e cor e 🗑️ Excluir agenda / Excluir lista",
+    "Ao trocar o nome de uma agenda sincronizada, a assinatura do iPhone/Google é atualizada (a mesma agenda, não cria outra)",
+    "Ao excluir uma agenda sincronizada, a assinatura deixa de receber eventos",
+  ] },
+  { v: "1.11.0", d: "03/12/2026 09:00", items: [
     "Botão 🗑️ Excluir direto em cada agenda e lista (aba Família)",
     "Quem entrou na agenda/lista da família e tem uma agenda ou lista vazia só sua recebe um aviso com botão para excluir de uma vez",
   ] },
@@ -2336,7 +2341,7 @@ function groupCard(g) {
       ${pend.map((em) => pendingRow(g, em, owner)).join("")}
     </div>
     <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
-      ${owner ? `<button class="btn small primary" data-invite="${g.id}">+ Convidar</button><button class="btn small" data-edit="${g.id}">Editar</button><button class="btn small danger" data-del="${g.id}">🗑️ Excluir</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
+      ${owner ? `<button class="btn small primary" data-invite="${g.id}">+ Convidar</button><button class="btn small" data-edit="${g.id}">✏️ Nome e cor</button><button class="btn small danger" data-del="${g.id}">🗑️ Excluir ${g.type === "calendar" ? "agenda" : "lista"}</button>` : `<button class="btn small danger" data-leave="${g.id}">Sair</button>`}
       ${g.type === "calendar" ? `<button class="btn small ${g.feedToken ? "" : "ghost"}" data-sync="${g.id}">${g.feedToken ? "🔄 Sincronizado" : "🔄 Sincronizar"}</button>` : ""}
     </div></div>`;
 }
@@ -2513,13 +2518,15 @@ async function wipeGroup(g) {
     const snap = await getDocs(collection(db, "groups", g.id, sub));
     for (let i = 0; i < snap.docs.length; i += 400) { const b = writeBatch(db); snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
   }
+  if (g.feedToken) await deleteDoc(doc(db, "feeds", g.feedToken)).catch(() => {});
   await deleteDoc(doc(db, "groups", g.id));
   logAction("grupo_excluido", (g.type === "calendar" ? "calendário " : "lista ") + g.name);
 }
 async function deleteGroup(g) {
   const others = (g.memberIds || []).length - 1;
   const what = g.type === "calendar" ? "esta agenda" : "esta lista (com o estoque)";
-  const warn = others > 0 ? ` Ela será apagada também para as outras ${others} pessoa(s).` : "";
+  const warn = (others > 0 ? ` Ela será apagada também para as outras ${others} pessoa(s).` : "") +
+    (g.feedToken ? " A sincronização com iPhone/Google para; lá, remova a assinatura em Ajustes → Calendário → Contas → Calendários Assinados." : "");
   if (!(await confirmBox(`Excluir ${what}: "${g.name}"? Tudo o que está nela será apagado.${warn}`, "Excluir"))) return false;
   try { await wipeGroup(g); toast(`"${g.name}" excluída.`); return true; } catch (e) { toast(errMsg(e)); return false; }
 }
@@ -2571,6 +2578,7 @@ function groupModal(g, type) {
   openModal(`<h3>${isNew ? (type === "calendar" ? "Novo calendário" : "Nova lista") : "Editar " + what}</h3>
     ${type === "list" ? `<p class="muted small" style="margin:0">Cada lista tem sua lista de compras e seu estoque, compartilhados com os mesmos membros.</p>` : ""}
     <label class="f">Nome</label><input type="text" id="gName" value="${esc(g?.name || "")}" placeholder="${type === "calendar" ? "Ex.: Família, Igreja, Escola" : "Ex.: Casa, Mercado, Farmácia"}">
+    ${!isNew && type === "calendar" && g.feedToken ? `<p class="muted small" style="margin:6px 0 0">🔄 Sincronizada: os eventos continuam indo para a mesma agenda no iPhone/Google (não cria outra). O <b>nome</b> lá fora, porém, fica o que foi dado na assinatura; para mudar, renomeie no próprio iPhone/Google.</p>` : ""}
     <label class="f">Cor</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === color ? "on" : ""}" data-c="${c}" style="background:${c}"></button>`).join("")}</div>
     <div class="actions">
       ${!isNew && g.joinCode ? `<button class="btn ghost small" id="gResetJoin" style="margin-right:auto">🔄 Trocar link de convite</button>` : ""}
@@ -2581,7 +2589,11 @@ function groupModal(g, type) {
     m.querySelector("#gOk").onclick = async () => {
       const name = m.querySelector("#gName").value.trim();
       if (!name) { toast("Dê um nome."); return; }
-      try { if (isNew) await createGroup(type, name, color); else await updateDoc(doc(db, "groups", g.id), { name, color }); close(); }
+      try {
+        if (isNew) await createGroup(type, name, color);
+        else { await updateDoc(doc(db, "groups", g.id), { name, color }); if (type === "calendar" && g.feedToken) scheduleFeed(g.id); }
+        close();
+      }
       catch (e) { toast(errMsg(e)); }
     };
     if (!isNew && g.joinCode) m.querySelector("#gResetJoin").onclick = async () => {
