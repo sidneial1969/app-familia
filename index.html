@@ -498,7 +498,7 @@ import {
 // VERSÃO — atualize a cada publicação
 // =====================================================================
 const APP_VERSION = "1.14.0";
-const APP_BUILD = "03/12/2026 14:30";
+const APP_BUILD = "03/12/2026 14:45";
 const CHANGELOG = [
   { v: "1.14.0", d: APP_BUILD, items: [
     "🧾 Ler cupom fiscal pela foto (inteligência artificial lê itens e valores) ou pelo QR Code (onde a Sefaz permitir)",
@@ -2027,7 +2027,7 @@ function rcNormalize(r) {
     const code = String(it.codigo || "").replace(/\D/g, "");
     const same = out.find((o) => o.desc === desc && o.code === code && o.price === unit);
     if (same) { same.qty = Math.round((same.qty + qtd) * 1000) / 1000; same.total = Math.round((same.total + total) * 100) / 100; continue; }
-    out.push({ desc, code, qty: qtd, unit: rcUnit(it.unidade), price: unit, total });
+    out.push({ desc, code, qty: qtd, unit: rcUnit(it.unidade), price: unit, total, nice: String(it.nome || "").trim() });
   }
   return out;
 }
@@ -2049,7 +2049,7 @@ async function receiptFromPhoto(file) {
   const prompt = `Esta é a foto de um cupom fiscal de compra no Brasil (NFC-e / DANFE). Leia com cuidado TODOS os itens comprados.
 Responda SOMENTE com JSON neste formato:
 {"loja": "nome fantasia do mercado (o logotipo, ex.: Comper), ou a razão social se não houver logo", "cnpj": "CNPJ do emitente ou null", "data": "AAAA-MM-DD ou null", "chave": "chave de acesso de 44 dígitos, só números, ou null",
- "itens": [{"descricao": "descrição como está no cupom", "codigo": "código do produto como está no cupom", "qtd": número, "unidade": "UN, KG, L etc.", "valor_unit": número, "valor_total": número}],
+ "itens": [{"descricao": "descrição como está no cupom", "nome": "nome legível em português, com acentos e sem abreviações (ex.: MACA NAC KG → Maçã Nacional; REQUEIJAO CREM POCOS → Requeijão Cremoso Poços)", "codigo": "código do produto como está no cupom", "qtd": número, "unidade": "UN, KG, L etc.", "valor_unit": número, "valor_total": número}],
  "desconto": número, "total": número}
 Use ponto como separador decimal nos números (ex.: 1.205). Linhas "Desconto:" não são itens. Não invente itens; se não der para ler um valor, estime pelo total da linha.`;
   const j = await aiJson(prompt, img);
@@ -2118,7 +2118,7 @@ function receiptStart() {
     <div class="muted small" style="margin:6px 2px 0">Busca a nota oficial. A Sefaz de alguns estados (como MT) não aceita essa consulta automática; se não der, o app pede a foto.</div>
     <button class="btn ghost small" id="rcQrPhoto" style="margin-top:6px">🖼️ Foto só do QR Code</button>
     <label class="f">Ou cole o link do QR Code</label>
-    <div class="row" style="gap:8px"><input type="url" id="rcLink" placeholder="https://www.sefaz…" class="grow"><button class="btn" id="rcLinkOk">OK</button></div>
+    <div class="row" style="gap:8px"><input type="text" inputmode="url" id="rcLink" placeholder="https://www.sefaz…" class="grow"><button class="btn" id="rcLinkOk">OK</button></div>
     <div class="actions"><button class="btn ghost" id="rcC">Cancelar</button></div>`, (m, close) => {
     m.querySelector("#rcC").onclick = close;
     const fromLink = async (link) => {
@@ -2183,7 +2183,7 @@ async function receiptReview(r) {
   }
   // Nomes do catálogo da família para os códigos de barras ainda sem nome
   await Promise.all(rows.filter((x) => !x.name && validGtin(x.code)).map(async (x) => { const c = await catalogGet(x.code).catch(() => null); if (c?.name) x.name = c.name; }));
-  rows.forEach((x) => { if (!x.name) x.name = rcPretty(x.desc); });
+  rows.forEach((x) => { if (!x.name) x.name = x.nice || rcPretty(x.desc); });
 
   const dt = r.data ? parseYmd(r.data).toLocaleDateString("pt-BR") : "";
   const inList = rows.filter((x) => x.item).length;
@@ -2191,7 +2191,7 @@ async function receiptReview(r) {
   openModal(`<h3>🧾 Conferir o cupom</h3>
     ${already ? `<div class="banner" style="margin:0 0 10px">⚠️ Este cupom já foi importado antes. Salvar de novo vai somar outra vez no estoque.</div>` : ""}
     <div class="grid2">
-      <div><label class="f">Loja</label><input id="rvStore" value="${esc(storeName)}" placeholder="Ex.: Comper"></div>
+      <div><label class="f">Loja</label><input type="text" id="rvStore" value="${esc(storeName)}" placeholder="Ex.: Comper"></div>
       <div><label class="f">Compra</label><div style="padding:10px 2px"><b>${esc(dt) || "—"}</b> · ${money(r.total || sumAll)}</div></div>
     </div>
     ${r.fonte === "sefaz" && r.loja ? `<div class="muted small" style="margin-top:2px">${esc(r.loja)}${r.cnpj ? " · CNPJ " + esc(r.cnpj) : ""}</div>` : ""}
@@ -2207,7 +2207,7 @@ async function receiptReview(r) {
           <input type="checkbox" data-on="${i}" ${x.on ? "checked" : ""} style="width:22px;height:22px;margin-top:2px;flex:none">
           <div class="grow" style="min-width:0">
             <div class="row" style="gap:8px"><span class="grow small muted ellipsis">${esc(x.desc)}</span><b style="white-space:nowrap">${money(x.total)}</b></div>
-            <input data-name="${i}" value="${esc(x.name)}" style="margin:6px 0;padding:7px 10px;font-weight:650" ${x.on ? "" : "disabled"}>
+            <input type="text" data-name="${i}" value="${esc(x.name)}" style="margin:6px 0;padding:7px 10px;font-weight:650" ${x.on ? "" : "disabled"}>
             <div class="row small" style="gap:6px;flex-wrap:wrap">
               <span class="muted">${numStr(x.qty)} ${esc(x.unit)} × ${money(x.price)}</span>
               ${x.item ? `<span class="pill ok">🛒 ${x.item.done ? "já marcado na lista" : "na lista"}</span>` : ""}${x.item?.done && x.item?.stocked ? `<span class="pill">📦 já somado no estoque</span>` : ""}${x.stock ? `<span class="pill brand">📦 estoque: ${numStr(x.stock.qty)} ${esc(x.stock.unit || "un")}</span>` : ""}
