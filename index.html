@@ -340,8 +340,9 @@
 
   <main>
     <div id="verifyBanner" class="banner hidden">
-      📧 Seu e-mail ainda não foi confirmado, por isso os convites por e-mail <b>não aparecem</b> para você. Confirme pelo link que enviamos (veja também o Spam) <b>ou peça para quem te convidou mandar o link de convite pelo WhatsApp</b> — com o link você entra no grupo na hora.
-      <div class="row" style="margin-top:8px"><button class="btn small" id="btnResend">Reenviar link</button><button class="btn small ghost" id="btnReloadUser">Já confirmei</button></div>
+      <div class="row" style="align-items:flex-start"><div class="grow">ℹ️ <b>Não é obrigatório confirmar o e-mail.</b> Para entrar na agenda ou na lista de alguém, peça para a pessoa te mandar o <b>link de convite</b> pelo WhatsApp e toque nele. A confirmação só serve para ver convites feitos pelo e-mail.</div>
+      <button class="icon-btn" id="btnHideVerify" title="Fechar aviso" style="padding:2px">✕</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn small" id="btnResend">Reenviar e-mail de confirmação</button><button class="btn small ghost" id="btnReloadUser">Já confirmei</button></div>
     </div>
 
     <div id="inviteBanner"></div>
@@ -497,10 +498,13 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.14.1";
-const APP_BUILD = "03/12/2026 14:55";
+const APP_VERSION = "1.14.2";
+const APP_BUILD = "03/12/2026 23:30";
 const CHANGELOG = [
-  { v: "1.14.1", d: APP_BUILD, items: [
+  { v: "1.14.2", d: APP_BUILD, items: [
+    "Aviso de confirmação de e-mail mais claro: não é obrigatório (com o link de convite não precisa) e pode ser fechado",
+  ] },
+  { v: "1.14.1", d: "03/12/2026 14:55", items: [
     "Cupom: mostra o código de cada item (código de barras ▥ ou código interno da loja)",
     "Código de barras do cupom fica guardado no produto (lista, estoque e catálogo da família)",
     "Código interno da loja é lembrado: na próxima compra na mesma loja o item é reconhecido pelo código",
@@ -876,6 +880,7 @@ $("btnForgot").onclick = async () => {
 $("btnLogout").onclick = async () => { if (await confirmBox("Sair da sua conta neste aparelho?", "Sair", false)) signOut(auth); };
 $("btnBlockedOut").onclick = () => signOut(auth);
 $("meAvatar").onclick = () => setTab("familia");
+$("btnHideVerify").onclick = () => { localStorage.setItem("af_hideVerify_" + S.user.uid, "1"); $("verifyBanner").classList.add("hidden"); };
 $("btnResend").onclick = async () => { try { await sendEmailVerification(auth.currentUser); toast("Link reenviado."); } catch (e) { toast(errMsg(e)); } };
 $("btnReloadUser").onclick = async () => {
   await auth.currentUser.reload();
@@ -952,7 +957,7 @@ function stopAll() {
 function startData() {
   const u = auth.currentUser;
   const verified = u.emailVerified;
-  $("verifyBanner").classList.toggle("hidden", verified);
+  $("verifyBanner").classList.toggle("hidden", verified || localStorage.getItem("af_hideVerify_" + u.uid) === "1");
   S.unsub.groups?.(); S.unsub.invites?.();
   let gotGroups = false, gotInv = !verified;
   S.unsub.groups = onSnapshot(query(collection(db, "groups"), where("memberIds", "array-contains", u.uid)), { includeMetadataChanges: true }, (snap) => {
