@@ -513,7 +513,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
-import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1174";
+import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1180";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
@@ -564,10 +564,16 @@ if (LANG === "en") {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.17.0";
-const APP_BUILD = "04/12/2026 21:22";
+const APP_VERSION = "1.18.0";
+const APP_BUILD = "04/12/2026 21:39";
 const CHANGELOG = [
-  { v: "1.17.0", d: APP_BUILD, items: [
+  { v: "1.18.0", d: APP_BUILD, items: [
+    "🔔 Avisos com o app fechado: notificação no celular e lembretes pelo Telegram (aba Família → 🔔 Avisos)",
+    "Telegram: botões ✅ Cumprido, ⏰ +1 hora e 📅 Amanhã direto na mensagem; resumo do dia às 7h; comandos /hoje /amanha /lista /estoque",
+    "Notificação no Android e no computador com botões Cumprido e Adiar; tocando, abre o dia do compromisso",
+    "Tutorial com busca: digite o que quer aprender e vá direto à parte certa",
+  ] },
+  { v: "1.17.0", d: "04/12/2026 21:22", items: [
     "Idioma: inglês ou português, escolha em Família → Aparência (automático pelo aparelho)",
     "Datas, números e dias da semana no formato do idioma escolhido",
     "Tutorial em inglês e em português",
@@ -738,7 +744,7 @@ const RECAPTCHA_SITE_KEY = "6LfDET4uAAAAAIBzBKDoz_ubXookU1asBrdhcyRJ";
 // Avisos com o app fechado (Telegram e notificação no celular) — Cloudflare Worker "app-familia-avisos"
 const AVISOS_URL = "https://app-familia-avisos.sidnei-denise.workers.dev";
 const TG_BOT = ""; // nome do robô no Telegram (sem @)
-const VAPID_KEY = ""; // Firebase → Cloud Messaging → Web Push (chave pública)
+const VAPID_KEY = "BP5u9YeErwNoqtjdZzpzZdLYzeVtQCTpAZ4yXa2q6OEh-Ctq36Cqa7NO0LIJwb3xWzq5F5_Zr9LzJl69SEz1huQ"; // Firebase → Cloud Messaging → Web Push (chave pública)
 const MY_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Cuiaba"; } catch { return "America/Cuiaba"; } })();
 const appCheckReady = (location.protocol === "https:" ? import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js").then((ac) => {
   ac.initializeAppCheck(fbApp, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });

@@ -1,8 +1,8 @@
 // Service worker: deixa o App Família instalável e abrindo mesmo sem internet.
 // Estratégia: rede primeiro (sempre a versão mais nova); sem conexão, usa a cópia guardada.
 // Os dados (Firebase) não passam por aqui: o próprio Firebase guarda uma cópia no aparelho.
-const CACHE = "familia-1.17.0b";
-const BASE = ["./", "index.html", "manifest.webmanifest", "icones/icone-192.png", "icones/icone-512.png", "icones/apple-touch-icon.png", "icones/icone.svg", "icones/favicon-32.png", "tutorial.html"];
+const CACHE = "familia-1.18.0";
+const BASE = ["./", "index.html", "manifest.webmanifest", "icones/icone-192.png", "icones/icone-512.png", "icones/apple-touch-icon.png", "icones/icone.svg", "icones/favicon-32.png", "tutorial.html", "tutorial-en.html", "i18n.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
