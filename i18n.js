@@ -346,8 +346,16 @@ export const EN = {
   "Idioma: inglês ou português, escolha em Família → Aparência (automático pelo aparelho)": "Language: English or Portuguese, choose in Family → Appearance (automatic by device)",
   "Datas, números e dias da semana no formato do idioma escolhido": "Dates, numbers and weekdays in the chosen language's format",
   "Tutorial em inglês e em português": "Tutorial in English and Portuguese",
+  "Comprando nos EUA: a IA lê cupons americanos (Walmart, Target, Costco…) e identifica produtos americanos pela foto, com nomes em inglês": "Shopping in the US: AI reads US receipts (Walmart, Target, Costco…) and identifies US products by photo, with English names",
+  "Código de barras: busca o nome em inglês quando você está comprando nos EUA": "Barcode: looks up the English name when you're shopping in the US",
+  "Unidades dos cupons americanos reconhecidas (EA, LB, OZ, GAL)": "US receipt units recognized (EA, LB, OZ, GAL)",
   "🗑️ Excluir lista": "🗑️ Delete list", "🗑️ Excluir agenda": "🗑️ Delete calendar", "· atualizado em": "· updated", "· publicada em": "· published",
   "0,00": "0.00",
+  "Ou convide pelo e-mail que a pessoa usa no app (o convite aparece na aba Família dela; com e-mail Yahoo/Hotmail ela precisa confirmar o e-mail antes):": "Or invite by the email the person uses in the app (the invitation shows in their Family tab; with a Yahoo/Hotmail email they must confirm it first):",
+  "lá fora, porém, fica o que foi dado na assinatura; para mudar, renomeie no próprio iPhone/Google.": "name out there stays as it was when subscribed; to change it, rename it on the iPhone/Google itself.",
+  "Editar lista": "Edit list", "Editar calendário": "Edit calendar", "Editar": "Edit",
+  "Ex.: Casa, Mercado, Farmácia": "E.g.: Home, Groceries, Pharmacy", "Ex.: Família, Igreja, Escola": "E.g.: Family, Church, School",
+  "Ex.: Cereal Sucrilhos Kellogg's 240g": "E.g.: Kellogg's Frosted Flakes 13.5 oz", "Ex.: 7896004007427": "E.g.: 038000000805",
   "Busca a nota oficial. A Sefaz de alguns estados (como MT) não aceita essa consulta automática; se não der, o app pede a foto.": "Looks up the official receipt (Brazil only). Some states' Sefaz (like MT) don't allow this automatic lookup; if it fails, the app asks for the photo.", "Endereço:": "Address:", "comprados": "bought",
 };
 

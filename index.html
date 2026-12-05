@@ -502,7 +502,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
-import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1172";
+import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1174";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
@@ -554,12 +554,15 @@ if (LANG === "en") {
 // VERSÃO — atualize a cada publicação
 // =====================================================================
 const APP_VERSION = "1.17.0";
-const APP_BUILD = "04/12/2026 21:16";
+const APP_BUILD = "04/12/2026 21:22";
 const CHANGELOG = [
   { v: "1.17.0", d: APP_BUILD, items: [
     "Idioma: inglês ou português, escolha em Família → Aparência (automático pelo aparelho)",
     "Datas, números e dias da semana no formato do idioma escolhido",
     "Tutorial em inglês e em português",
+    "Comprando nos EUA: a IA lê cupons americanos (Walmart, Target, Costco…) e identifica produtos americanos pela foto, com nomes em inglês",
+    "Código de barras: busca o nome em inglês quando você está comprando nos EUA",
+    "Unidades dos cupons americanos reconhecidas (EA, LB, OZ, GAL)",
   ] },
   { v: "1.16.0", d: "04/12/2026 21:07", items: [
     "Brasil 🇧🇷 e Estados Unidos 🇺🇸: botão da bandeira no alto escolhe onde você está comprando",
@@ -2217,7 +2220,7 @@ $("btnCompare").onclick = async () => {
 // CUPOM FISCAL (NFC-e): lê o QR Code (Sefaz) ou a foto do cupom (IA)
 // =====================================================================
 const NFCE_API = "https://" + FEED_BASE.split("/")[0] + "/nfce?u=";
-const RC_UNIT = { KG: "kg", KGS: "kg", UN: "un", UND: "un", UNID: "un", PC: "un", PCS: "un", L: "L", LT: "L", LTS: "L", G: "g", GR: "g", ML: "ml", PCT: "pct", PT: "pct", CX: "cx", DZ: "dz", RL: "rolo", ROLO: "rolo" };
+const RC_UNIT = { KG: "kg", KGS: "kg", UN: "un", UND: "un", UNID: "un", PC: "un", PCS: "un", L: "L", LT: "L", LTS: "L", G: "g", GR: "g", ML: "ml", PCT: "pct", PT: "pct", CX: "cx", DZ: "dz", RL: "rolo", ROLO: "rolo", EA: "un", EACH: "un", CT: "ct", LB: "lb", LBS: "lb", OZ: "oz", FLOZ: "fl oz", GAL: "gal", PK: "pct", PKG: "pct" };
 const rcUnit = (u) => RC_UNIT[String(u || "").toUpperCase().replace(/[^A-Z]/g, "")] || "un";
 const RC_STOP = new Set(["de", "da", "do", "das", "dos", "em", "e", "com", "ao", "a", "o", "un", "und", "unid", "kg", "g", "gr", "ml", "l", "lt", "pct", "cx", "bco", "nac", "tp", "tipo", "c", "s", "p"]);
 const rcToks = (s) => normKey(s).replace(/[^a-z0-9 ]/g, " ").split(" ").filter((w) => w && !RC_STOP.has(w) && !/^\d+([.,]\d+)?(g|kg|ml|l|un|lt|gr)?$/.test(w));
@@ -2266,7 +2269,13 @@ async function aiJson(prompt, dataUrl) {
 async function receiptFromPhoto(file) {
   const qrP = decodeQrFromFile(file).catch(() => null);
   const img = await compressImage(file, 2400, 0.85, 3000000);
-  const prompt = `Esta é a foto de um cupom fiscal de compra no Brasil (NFC-e / DANFE). Leia com cuidado TODOS os itens comprados.
+  const prompt = S.country === "US" ? `This is a photo of a store receipt from the United States (supermarket, Walmart, Target, Costco, pharmacy etc.). Carefully read ALL purchased items.
+Reply ONLY with JSON in this format (keep these exact keys):
+{"loja": "store name as in the logo (e.g. Walmart), or null", "cnpj": null, "data": "YYYY-MM-DD or null", "chave": null,
+ "itens": [{"descricao": "description as printed on the receipt", "nome": "readable product name in English, no abbreviations (e.g. GV WHL MLK GAL → Great Value Whole Milk 1 gal; BNNA → Bananas)", "codigo": "item code / UPC as printed, or null", "qtd": number, "unidade": "EA, LB, OZ, GAL etc.", "valor_unit": number, "valor_total": number}],
+ "desconto": number, "total": number}
+Use a dot as decimal separator. Lines like "Savings", "Coupon", "Tax", "Subtotal", "Change" are not items (put coupons/savings in "desconto"; sales tax is not a discount). Weighed items: qtd is the weight and unidade "LB". Don't invent items; if a value is unreadable, estimate it from the line total.`
+  : `Esta é a foto de um cupom fiscal de compra no Brasil (NFC-e / DANFE). Leia com cuidado TODOS os itens comprados.
 Responda SOMENTE com JSON neste formato:
 {"loja": "nome fantasia do mercado (o logotipo, ex.: Comper), ou a razão social se não houver logo", "cnpj": "CNPJ do emitente ou null", "data": "AAAA-MM-DD ou null", "chave": "chave de acesso de 44 dígitos, só números, ou null",
  "itens": [{"descricao": "descrição como está no cupom", "nome": "nome legível em português, com acentos e sem abreviações (ex.: MACA NAC KG → Maçã Nacional; REQUEIJAO CREM POCOS → Requeijão Cremoso Poços)", "codigo": "código do produto como está no cupom", "qtd": número, "unidade": "UN, KG, L etc.", "valor_unit": número, "valor_total": número}],
@@ -2792,12 +2801,12 @@ const OFF_BASES = [
 ];
 async function offLookup(host, label, code) {
   try {
-    const r = await fetch(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_pt,generic_name_pt,generic_name,brands,quantity,image_front_small_url,image_small_url`);
+    const r = await fetch(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_pt,product_name_en,generic_name_pt,generic_name_en,generic_name,brands,quantity,image_front_small_url,image_small_url`);
     if (!r.ok) return null;
     const j = await r.json();
     if (j.status !== 1 || !j.product) return null;
     const p = j.product;
-    const base = p.product_name_pt || p.product_name || p.generic_name_pt || p.generic_name || "";
+    const base = (S.country === "US" ? p.product_name_en || p.product_name || p.generic_name_en || p.generic_name : p.product_name_pt || p.product_name || p.generic_name_pt || p.generic_name) || "";
     if (!base) return null;
     const brand = (p.brands || "").split(",")[0].trim();
     const name = [base, brand && !normKey(base).includes(normKey(brand)) ? brand : "", p.quantity].filter(Boolean).join(" ");
@@ -2825,7 +2834,11 @@ async function aiModel(name) {
   return aiMods.getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: "application/json", temperature: 0.1 } });
 }
 async function identifyByPhoto(dataUrl) {
-  const prompt = `Você recebe a foto de um produto vendido no Brasil (supermercado, farmácia, limpeza, higiene, pet etc.).
+  const prompt = S.country === "US" ? `You get a photo of a product sold in the United States (grocery, pharmacy, cleaning, personal care, pet etc.).
+Identify the product from the package and reply ONLY with JSON in this format (keep these exact keys):
+{"nome": "short name as on the package, in English, with type, brand and size. E.g.: Kellogg's Frosted Flakes Cereal 13.5 oz", "marca": "brand or null", "unidade": "one of: un, lb, oz, fl oz, gal, ct, kg, g, L, ml, pct, cx, dz, rolo", "codigo_barras": "only the barcode digits if readable in the photo, otherwise null", "confianca": "alta, media or baixa"}
+If the photo doesn't show a product, use "nome": null.`
+  : `Você recebe a foto de um produto vendido no Brasil (supermercado, farmácia, limpeza, higiene, pet etc.).
 Identifique o produto pela embalagem e responda SOMENTE com JSON neste formato:
 {"nome": "nome curto como está na embalagem, com tipo, marca e tamanho. Ex.: Cereal Sucrilhos Kellogg's 240g", "marca": "marca ou null", "unidade": "um destes: un, kg, g, L, ml, pct, cx, dz, rolo", "codigo_barras": "somente os dígitos do código de barras se estiverem legíveis na foto, senão null", "confianca": "alta, media ou baixa"}
 Se a foto não mostrar um produto, use "nome": null.`;
