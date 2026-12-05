@@ -347,7 +347,8 @@ export const EN = {
   "Datas, números e dias da semana no formato do idioma escolhido": "Dates, numbers and weekdays in the chosen language's format",
   "Tutorial em inglês e em português": "Tutorial in English and Portuguese",
   "🗑️ Excluir lista": "🗑️ Delete list", "🗑️ Excluir agenda": "🗑️ Delete calendar", "· atualizado em": "· updated", "· publicada em": "· published",
-  "0,00": "0.00", "Endereço:": "Address:", "comprados": "bought",
+  "0,00": "0.00",
+  "Busca a nota oficial. A Sefaz de alguns estados (como MT) não aceita essa consulta automática; se não der, o app pede a foto.": "Looks up the official receipt (Brazil only). Some states' Sefaz (like MT) don't allow this automatic lookup; if it fails, the app asks for the photo.", "Endereço:": "Address:", "comprados": "bought",
 };
 
 // Trechos com números ou nomes no meio (aplicados com expressão regular)

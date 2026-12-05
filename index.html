@@ -502,7 +502,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
-import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1171";
+import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1172";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
@@ -517,7 +517,7 @@ import {
 const LANG = (() => { const v = localStorage.getItem("af_lang"); return v === "pt" || v === "en" ? v : ((navigator.language || "pt").toLowerCase().startsWith("pt") ? "pt" : "en"); })();
 const LOC = LANG === "en" ? "en-US" : "pt-BR";
 const rxEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const EN_LONG_RX = new RegExp(Object.keys(EN).filter((k) => k.length >= 7).sort((a, b) => b.length - a.length).map(rxEsc).join("|").replace(/^/, "(?<![A-Za-zÀ-ú0-9])(?:").concat(")(?![A-Za-zÀ-ú])"), "g");
+const EN_LONG_RX = new RegExp(Object.keys(EN).filter((k) => k.length >= 7).sort((a, b) => b.length - a.length).map((k) => (/^[A-Za-zÀ-ú]/.test(k) ? "(?<![A-Za-zÀ-ú0-9])" : "") + rxEsc(k) + (/[A-Za-zÀ-ú]$/.test(k) ? "(?![A-Za-zÀ-ú])" : "")).join("|"), "g");
 function tr(t) {
   if (LANG !== "en" || !t) return t;
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(t), core = m[2];
