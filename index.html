@@ -211,6 +211,9 @@
   .stepper .q small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-top: -3px; }
   .sortbox { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--muted); }
   .sortbox select { width: auto; max-width: 190px; padding: 6px 28px 6px 10px; font-size: 13px; font-weight: 600; border-radius: 10px; background-color: var(--card); color: var(--ink2); }
+  .av-row { display: flex; align-items: center; gap: 10px; padding: 12px 0 2px; border-top: 1px solid var(--line); margin-top: 12px; }
+  .av-check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 8px; color: var(--ink2); }
+  .av-check input { width: 18px; height: 18px; accent-color: var(--brand); }
   .flags { margin-left: 6px; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
   .ctybar { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
   .ctybar .chip { padding: 5px 11px; font-size: 13px; }
@@ -445,6 +448,14 @@
         <label class="f" style="margin-top:12px" data-notr>🌐 Idioma / Language</label>
         <div class="seg" id="langSeg" data-notr>
           <button data-lang="auto">Auto</button><button data-lang="pt">🇧🇷 Português</button><button data-lang="en">🇺🇸 English</button></div>
+      </div>
+      <div class="card" id="avisosCard">
+        <div class="row"><div style="font-size:30px">🔔</div>
+          <div class="grow"><b>Avisos</b><div class="muted small">Lembretes da agenda mesmo com o app fechado.</div></div></div>
+        <div class="av-row"><div class="grow"><b>📱 Notificação neste aparelho</b><div class="muted small" id="pushStatus"></div></div><button class="btn small" id="btnPush"></button></div>
+        <div class="av-row"><div class="grow"><b>✈️ Telegram</b><div class="muted small" id="tgStatus"></div></div><button class="btn small" id="btnTg"></button></div>
+        <label class="av-check hidden" id="tgDailyRow"><input type="checkbox" id="tgDaily"> <span>Resumo do dia às 7h no Telegram</span></label>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small ghost hidden" id="btnAvTest">🔔 Enviar aviso de teste</button></div>
       </div>
       <a class="card" href="tutorial.html" data-tut style="display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit">
         <div style="font-size:30px">📖</div>
@@ -724,6 +735,11 @@ const SUPER_ADMIN_UID = "fc8n8JgSaJToe3Jq1xzjfgnvQlo2";
 const fbApp = initializeApp(firebaseConfig);
 // Proteção App Check (Google Cloud Fraud Defense / reCAPTCHA Enterprise): só o app verdadeiro usa a IA
 const RECAPTCHA_SITE_KEY = "6LfDET4uAAAAAIBzBKDoz_ubXookU1asBrdhcyRJ";
+// Avisos com o app fechado (Telegram e notificação no celular) — Cloudflare Worker "app-familia-avisos"
+const AVISOS_URL = "https://app-familia-avisos.sidnei-denise.workers.dev";
+const TG_BOT = ""; // nome do robô no Telegram (sem @)
+const VAPID_KEY = ""; // Firebase → Cloud Messaging → Web Push (chave pública)
+const MY_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Cuiaba"; } catch { return "America/Cuiaba"; } })();
 const appCheckReady = (location.protocol === "https:" ? import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js").then((ac) => {
   ac.initializeAppCheck(fbApp, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
 }) : Promise.resolve()).catch((e) => console.warn("App Check", e));
@@ -1038,7 +1054,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const snap = await getDoc(meRef);
     if (snap.exists() && snap.data().blocked) { showScreen("blocked"); return; }
-    const base = { name: S.myName, email: S.myEmail, photo: user.photoURL || "", provider: user.providerData[0]?.providerId || "", lastSeen: serverTimestamp(), lastDevice: deviceName(), appVersion: APP_VERSION, emailVerified: !!user.emailVerified, accessCount: increment(1) };
+    const base = { name: S.myName, email: S.myEmail, photo: user.photoURL || "", provider: user.providerData[0]?.providerId || "", lastSeen: serverTimestamp(), lastDevice: deviceName(), appVersion: APP_VERSION, emailVerified: !!user.emailVerified, accessCount: increment(1), lang: LANG, tz: MY_TZ };
     if (!snap.exists()) await setDoc(meRef, { ...base, createdAt: serverTimestamp() });
     else await updateDoc(meRef, base);
   } catch (e) { console.warn(e); }
@@ -1048,9 +1064,15 @@ onAuthStateChanged(auth, async (user) => {
   }
   sessionStorage.removeItem("af_justLogged");
   // Bloqueio em tempo real
-  S.unsub.me = onSnapshot(meRef, (s) => { if (s.data()?.blocked) { stopAll(); showScreen("blocked"); } }, () => {});
+  S.unsub.me = onSnapshot(meRef, (s) => { S.me = s.data() || {}; if (S.me.blocked) { stopAll(); showScreen("blocked"); return; } renderAvisos(); }, () => {});
+  // Notificação já ativada neste aparelho: renova o código (token) do celular em silêncio
+  if (myPushToken() && "Notification" in window && Notification.permission === "granted") setTimeout(() => enablePush(true), 4000);
 
   showScreen("app");
+  { // aberto por uma notificação: vai para o dia do compromisso
+    const dia = new URLSearchParams(location.search).get("dia");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) { S.selDay = dia; const dd = parseYmd(dia); S.month = new Date(dd.getFullYear(), dd.getMonth(), 1); history.replaceState(null, "", location.pathname); }
+  }
   checkAdmin();
   processJoinLink();
   startData();
@@ -1525,6 +1547,7 @@ function eventModal(ev, occDate = null) {
       if (!d.allDay && !d.start) { toast("Informe a hora de início."); return; }
       if (isRec(d) && d.endType === "until" && (!d.until || d.until < d.date)) { toast("A data final da repetição precisa ser depois do início."); return; }
       if (!isRec(d)) { d.interval = 1; d.endType = "never"; d.until = ""; d.count = 0; }
+      d.tz = ev?.tz || MY_TZ;
       if (ev && isRec(ev) && ev.exDates) d.exDates = isRec(d) && d.date === ev.date ? ev.exDates : [];
       b.target.disabled = true;
       try {
@@ -1663,7 +1686,10 @@ async function regenerateFeed(calId) {
   await setDoc(doc(db, "feeds", g.feedToken), { gid: calId, name: g.name, ics: buildIcs(evs, g.name), n: evs.length, updatedAt: serverTimestamp(), byName: S.myName });
 }
 const feedTimers = {};
+let dirtyTimer = null;
+function pingAvisos() { clearTimeout(dirtyTimer); dirtyTimer = setTimeout(() => fetch(AVISOS_URL + "/dirty", { mode: "no-cors" }).catch(() => {}), 2500); }
 function scheduleFeed(calId) {
+  pingAvisos();
   if (!groupById(calId)?.feedToken) return;
   clearTimeout(feedTimers[calId]);
   feedTimers[calId] = setTimeout(() => regenerateFeed(calId).catch((e) => console.warn("feed", e)), 1500);
@@ -1807,10 +1833,99 @@ function exportModal() {
     };
   });
 }
-// Lembretes enquanto o app está aberto
-function updateNotifBtn() { $("btnNotif").classList.toggle("hidden", !("Notification" in window) || Notification.permission === "granted"); }
+// ---------- Avisos com o app fechado: notificação (FCM) e Telegram ----------
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let msgMods = null;
+async function pushSupported() {
+  if (!("serviceWorker" in navigator) || !("Notification" in window) || !("PushManager" in window) || !VAPID_KEY) return false;
+  try { if (!msgMods) msgMods = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js"); return await msgMods.isSupported(); } catch { return false; }
+}
+const myPushToken = () => localStorage.getItem("af_pushTok_" + (S.user?.uid || ""));
+async function enablePush(silent = false) {
+  if (!(await pushSupported())) {
+    if (!silent) toast(isIOS && !isStandalone() ? "No iPhone, instale o app na tela de início (Família → Instalar no iPhone) e ative por lá." : "Este navegador não recebe notificações. Use o Telegram.", 5000);
+    return false;
+  }
+  const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if (p !== "granted") { if (!silent) toast("Notificações bloqueadas no navegador. Libere nas configurações do celular/navegador.", 5000); renderAvisos(); return false; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const tok = await msgMods.getToken(msgMods.getMessaging(fbApp), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    if (!tok) throw new Error("sem token");
+    const old = myPushToken();
+    const upd = { fcmTokens: arrayUnion(tok), notify: true, pushOn: true, lang: LANG, tz: MY_TZ };
+    await updateDoc(doc(db, "users", S.user.uid), upd);
+    if (old && old !== tok) updateDoc(doc(db, "users", S.user.uid), { fcmTokens: arrayRemove(old) }).catch(() => {});
+    localStorage.setItem("af_pushTok_" + S.user.uid, tok);
+    pingAvisos();
+    if (!silent) toast("📱 Notificações ativadas neste aparelho ✓");
+    renderAvisos();
+    return true;
+  } catch (e) { console.warn(e); if (!silent) toast("Não consegui ativar as notificações: " + (e.message || e), 5000); return false; }
+}
+async function disablePush() {
+  const tok = myPushToken();
+  try {
+    if (tok) await updateDoc(doc(db, "users", S.user.uid), { fcmTokens: arrayRemove(tok) });
+    if (msgMods) await msgMods.deleteToken(msgMods.getMessaging(fbApp)).catch(() => {});
+  } catch (e) { console.warn(e); }
+  localStorage.removeItem("af_pushTok_" + S.user.uid);
+  pingAvisos(); renderAvisos(); toast("Notificações desligadas neste aparelho.");
+}
+const randCode = (n = 12) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"[b % 56]).join("");
+async function connectTelegram() {
+  if (!TG_BOT) return toast("O robô do Telegram ainda está sendo configurado.");
+  const code = randCode();
+  const w = window.open("", "_blank");
+  try {
+    await updateDoc(doc(db, "users", S.user.uid), { tgCode: code, lang: LANG, tz: MY_TZ });
+    const link = `https://t.me/${TG_BOT}?start=${S.user.uid}-${code}`;
+    if (w) w.location.href = link; else location.href = link;
+    toast("No Telegram, toque em \"Iniciar\" (Start). Depois volte aqui.", 6000);
+    S.tgWait = Date.now();
+  } catch (e) { if (w) w.close(); toast(errMsg(e)); }
+}
+async function disconnectTelegram() {
+  if (!(await confirmBox("Desligar o Telegram? Você deixa de receber os lembretes por lá.", "Desligar"))) return;
+  try { await updateDoc(doc(db, "users", S.user.uid), { tgChat: deleteField(), tgName: deleteField(), tgCode: "" }); pingAvisos(); toast("Telegram desligado."); }
+  catch (e) { toast(errMsg(e)); }
+}
+async function sendAvisoTest() {
+  try {
+    await updateDoc(doc(db, "users", S.user.uid), { testAt: serverTimestamp() });
+    const r = await fetch(AVISOS_URL + "/test?u=" + S.user.uid).then((x) => x.json());
+    if (!r.ok) throw new Error(r.erro || "falhou");
+    toast(r.telegram || r.push ? "🔔 Aviso de teste enviado. Confira o Telegram e/ou as notificações." : "Ative a notificação ou o Telegram primeiro.", 5000);
+  } catch (e) { toast("Não consegui enviar o teste: " + (e.message || e), 5000); }
+}
+function renderAvisos() {
+  if (!S.user || !$("avisosCard")) return;
+  const me = S.me || {};
+  const pushOn = !!myPushToken() && "Notification" in window && Notification.permission === "granted";
+  $("pushStatus").textContent = pushOn ? "✅ Ligada: os lembretes aparecem aqui mesmo com o app fechado."
+    : "Notification" in window && Notification.permission === "denied" ? "🚫 Bloqueada nas configurações do navegador/celular."
+    : isIOS && !isStandalone() ? "No iPhone, funciona com o app instalado na tela de início." : "Desligada.";
+  $("btnPush").textContent = pushOn ? "Desligar" : "Ativar";
+  $("btnPush").classList.toggle("primary", !pushOn);
+  $("btnPush").onclick = () => (pushOn ? disablePush() : enablePush());
+  const tgOn = !!me.tgChat;
+  $("tgStatus").textContent = tgOn ? `✅ Conectado${me.tgName ? " (" + me.tgName + ")" : ""}: lembretes com botões ✅ Cumprido e ⏰ Adiar.` : "Receba os lembretes no Telegram, com botões para marcar cumprido ou adiar.";
+  $("btnTg").textContent = tgOn ? "Desligar" : "Conectar";
+  $("btnTg").classList.toggle("primary", !tgOn);
+  $("btnTg").onclick = () => (tgOn ? disconnectTelegram() : connectTelegram());
+  $("tgDailyRow").classList.toggle("hidden", !tgOn);
+  $("tgDaily").checked = me.tgDaily !== false;
+  $("tgDaily").onchange = (e) => updateDoc(doc(db, "users", S.user.uid), { tgDaily: e.target.checked }).then(() => { pingAvisos(); toast(e.target.checked ? "Resumo do dia ligado." : "Resumo do dia desligado."); }).catch((er) => toast(errMsg(er)));
+  $("btnAvTest").classList.toggle("hidden", !(pushOn || tgOn));
+  $("btnAvTest").onclick = sendAvisoTest;
+  if (tgOn && S.tgWait) { S.tgWait = 0; toast("✈️ Telegram conectado ✓"); }
+}
+// Lembretes enquanto o app está aberto (e atalho para ativar as notificações)
+function updateNotifBtn() { $("btnNotif").classList.toggle("hidden", !("Notification" in window) || (Notification.permission === "granted" && (!!myPushToken() || !VAPID_KEY))); }
 $("btnNotif").onclick = async () => {
-  const p = await Notification.requestPermission();
+  if (await enablePush(true)) { updateNotifBtn(); toast("📱 Notificações ativadas: os lembretes chegam mesmo com o app fechado."); return; }
+  const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   toast(p === "granted" ? "Lembretes ativados enquanto o app estiver aberto." : "Notificações bloqueadas no navegador.");
   updateNotifBtn();
 };

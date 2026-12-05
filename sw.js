@@ -40,3 +40,33 @@ self.addEventListener("fetch", (e) => {
     }
   })());
 });
+
+// ---------- Avisos com o app fechado (Firebase Cloud Messaging) ----------
+// O servidor de avisos manda só dados; aqui a notificação é montada e mostrada.
+self.addEventListener("push", (e) => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch { p = { data: { title: "App Família", body: e.data ? e.data.text() : "" } }; }
+  const d = p.data || p.notification || p;
+  const actions = d.act ? [{ action: "d", title: d.a1 || "✅" }, { action: d.a2k || "t", title: d.a2 || "⏰" }] : [];
+  e.waitUntil(self.registration.showNotification(d.title || "App Família", {
+    body: d.body || "", tag: d.tag || undefined, renotify: true, icon: "icones/icone-192.png", badge: "icones/favicon-32.png",
+    data: { url: d.url || "./", act: d.act || "" }, actions, requireInteraction: !!d.act,
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  const n = e.notification, data = n.data || {};
+  n.close();
+  if (e.action && data.act) {
+    // Botões ✅ Cumprido / ⏰ Adiar direto na notificação (Android e computador)
+    e.waitUntil(fetch(data.act + "&a=" + encodeURIComponent(e.action)).then((r) => r.json()).then((j) =>
+      self.registration.showNotification(j.ok ? j.msg : "App Família", { body: j.ok ? "" : (j.msg || "Não deu certo. Abra o app."), tag: "acao", icon: "icones/icone-192.png" })
+    ).catch(() => {}));
+    return;
+  }
+  e.waitUntil((async () => {
+    const url = new URL(data.url || "./", self.location.href).href;
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of all) if (c.url.startsWith(new URL("./", self.location.href).href)) { await c.focus(); try { await c.navigate(url); } catch {} return; }
+    await self.clients.openWindow(url);
+  })());
+});
