@@ -381,16 +381,23 @@ async function eventsFor(env, uid, from, to) {
 }
 const dLong = (u, day) => parseU(day).toLocaleDateString(u.lang === "en" ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 const dShort = (u, day) => parseU(day).toLocaleDateString(u.lang === "en" ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" });
+const numRows = (btns, per = 5) => { const r = []; for (let i = 0; i < btns.length; i += per) r.push(btns.slice(i, i + per)); return r; };
 const evId = (x) => `${x.c}|${x.e}|${x.d.replace(/-/g, "")}`;
 async function tgDay(env, u, offset, span = 1) {
   const t = L(u), tz = u.tz || DEF_TZ;
   const from = localYmd(Date.now() + offset * 86400000, tz), to = ymdU(addDaysU(parseU(from), span - 1));
   const list = (await eventsFor(env, u.uid, from, to)).slice(0, 40);
   const head = span > 1 ? (u.lang === "en" ? "📅 <b>Next 7 days</b>" : "📅 <b>Próximos 7 dias</b>") : t.dayHead(dLong(u, from));
-  const hint = list.length ? (u.lang === "en" ? "\nTap an appointment to mark it done, postpone or edit." : "\nToque num compromisso para marcar cumprido, adiar ou editar.") : "\n" + t.noEvents;
-  const rows = list.map((x) => [{ text: `${x.done ? "✅" : "▫️"} ${span > 1 ? dShort(u, x.d) + " " : ""}${x.s ? x.s + " " : ""}${x.t}`.slice(0, 60), callback_data: "o|" + evId(x) }]);
+  const lines = []; let lastDay = "";
+  list.forEach((x, i) => {
+    if (span > 1 && x.d !== lastDay) { lines.push("\n<b>" + esc(dLong(u, x.d)) + "</b>"); lastDay = x.d; }
+    const body = `${x.s ? "<b>" + x.s + "</b> " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>`;
+    lines.push(`${i + 1}. ${x.done ? "✅ <s>" + body + "</s>" : "▫️ " + body}`);
+  });
+  const hint = list.length ? (u.lang === "en" ? "\n\n👇 Tap the number to mark done, postpone or edit." : "\n\n👇 Toque no número para marcar cumprido, adiar ou editar.") : "\n" + t.noEvents;
+  const rows = numRows(list.map((x, i) => ({ text: (x.done ? "✅" : "") + (i + 1), callback_data: "o|" + evId(x) })));
   rows.push([{ text: "📱 " + t.open, url: APP_URL }]);
-  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: head + hint, reply_markup: { inline_keyboard: rows } });
+  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: head + "\n" + lines.join("\n") + hint, reply_markup: { inline_keyboard: rows } });
 }
 // Cartão de um compromisso com as ações
 async function evCardMsg(env, u, c, e, day) {
@@ -496,23 +503,31 @@ async function listKeyboard(env, gid, u, st = "ax") {
   const pend = all.filter((i) => !i.done && okC(i)).sort(sorter);
   const viaTg = all.filter((i) => i.done && i.doneVia === "telegram" && !i.stocked && okC(i) && Date.now() - ts(i.doneAt) < 2 * 86400000).sort(sorter);
   const tag = mo + cy;
-  const rows = [...pend, ...viaTg].slice(0, 70).map((i) => [{ text: itemLabel(i, mo === "s"), callback_data: `b|${gid}|${i.id}|${tag}` }]);
+  const shown = [...pend, ...viaTg].slice(0, 70);
+  let lastStore = null;
+  const lines = [];
+  shown.forEach((i, n) => {
+    if (mo === "s" && (i.store || "") !== lastStore) { lastStore = i.store || ""; lines.push("\n<b>🏬 " + esc(lastStore || (en ? "No store" : "Sem loja")) + "</b>"); }
+    const body = `${esc(i.name)}${i.qty && i.qty !== 1 ? ` <i>(${i.qty} ${esc(i.unit || "")})</i>`.replace(" )", ")") : ""}${hasUS ? " " + ctyOf(i).map((c) => (c === "US" ? "🇺🇸" : "🇧🇷")).join("") : ""}`;
+    lines.push(`${n + 1}. ${i.done ? "✅ <s>" + body + "</s>" : "🛒 " + body}`);
+  });
+  const rows = numRows(shown.map((i, n) => ({ text: (i.done ? "✅" : "") + (n + 1), callback_data: `b|${gid}|${i.id}|${tag}` })));
   rows.push(Object.keys(SORTS).map((k) => ({ text: (k === mo ? "• " : "") + SORTS[k][en ? 1 : 0], callback_data: `r|${gid}|${k}${cy}` })));
   if (hasUS) rows.push([["x", "🌎"], ["B", "🇧🇷"], ["U", "🇺🇸"]].map(([k, l]) => ({ text: (k === cy ? "• " : "") + l, callback_data: `r|${gid}|${mo}${k}` })));
   rows.push([{ text: "🔄 " + (en ? "Refresh" : "Atualizar"), callback_data: `r|${gid}|${tag}` }, { text: "📱 " + L(u).open, url: APP_URL }]);
-  return { pend: pend.length, kb: { inline_keyboard: rows } };
+  return { pend: pend.length, lines, kb: { inline_keyboard: rows } };
 }
-function listText(u, g, pend) {
+function listText(u, g, pend, lines = []) {
   const en = u.lang === "en";
-  return `🛒 <b>${esc(g.name)}</b>\n` + (pend ? (en ? `${pend} item(s) to buy. Tap an item when it goes in the cart (tap again to undo). The buttons below sort and filter.` : `${pend} ${pend === 1 ? "item" : "itens"} para comprar. Toque no item quando colocar no carrinho (tocar de novo desfaz). Os botões de baixo ordenam e filtram.`)
+  return `🛒 <b>${esc(g.name)}</b>\n` + (lines.length ? lines.join("\n") + "\n\n" : "") + (pend ? (en ? `👇 Tap the item's number when it goes in the cart (tap again to undo). The buttons below sort and filter.` : `👇 Toque no número do item quando colocar no carrinho (tocar de novo desfaz). Os botões de baixo ordenam e filtram.`)
     : (en ? "Nothing left to buy here. 🎉" : "Nada para comprar aqui. 🎉"));
 }
 async function tgList(env, u) {
   const lists = await listsOf(env, u.uid);
   if (!lists.length) return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: L(u).listEmpty });
   for (const g of lists) {
-    const { pend, kb } = await listKeyboard(env, g.id, u);
-    await tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: listText(u, g, pend), reply_markup: kb });
+    const { pend, lines, kb } = await listKeyboard(env, g.id, u);
+    await tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: listText(u, g, pend, lines), reply_markup: kb });
   }
 }
 async function tgItem(env, cq, u, a, gid, iid, st) {
@@ -530,8 +545,8 @@ async function tgItem(env, cq, u, a, gid, iid, st) {
       await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "↩️ " + it.name });
     } else await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "✅" });
   } else await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "🔄" });
-  const { pend, kb } = await listKeyboard(env, gid, u, a === "r" ? iid : st);
-  await tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML", text: listText(u, g, pend), reply_markup: kb });
+  const { pend, lines, kb } = await listKeyboard(env, gid, u, a === "r" ? iid : st);
+  await tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML", text: listText(u, g, pend, lines), reply_markup: kb });
 }
 const isLow = (s) => Number(s.minQty) > 0 ? Number(s.qty) <= Number(s.minQty) : Number(s.qty) <= 0;
 async function tgLow(env, u) {
