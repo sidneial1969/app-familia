@@ -193,6 +193,8 @@ function occurrences(e, from, to) {
   return out;
 }
 const isRec = (e) => REPEATS.includes(e?.repeat);
+// De quem é o compromisso (só aparece em agenda compartilhada)
+const whoOf = (e, g) => ((g?.memberIds || []).length > 1 ? String(e.forName || e.createdByName || "").trim().split(/\s+/)[0] : "");
 
 // ====================================================================== Plano de avisos
 // O plano guarda os lembretes das próximas ~26 horas, quem recebe cada um e os compromissos de hoje/amanhã
@@ -227,7 +229,7 @@ async function buildPlan(env, old) {
         const done = rec ? (e.doneDates || []).includes(day) : !!e.done;
         const hm = e.allDay ? "08:00" : e.start || "09:00";
         const startAt = localToUtc(day, hm, tz);
-        const base = { c: g.id, e: e.id, d: day, t: e.title || "", s: e.allDay ? "" : e.start || "", en: e.allDay ? "" : e.end || "", l: e.location || "", cal: g.name || "", rec, tz, done, at0: startAt };
+        const base = { c: g.id, e: e.id, d: day, w: whoOf(e, g), t: e.title || "", s: e.allDay ? "" : e.start || "", en: e.allDay ? "" : e.end || "", l: e.location || "", cal: g.name || "", rec, tz, done, at0: startAt };
         if (startAt > now - 86400000 && startAt < now + 2 * 86400000) days.push({ ...base, m: g.memberIds || [] });
         if (done || !(Number(e.reminder) >= 0) || !members.length) continue;
         const at = startAt - Number(e.reminder) * 60000;
@@ -304,7 +306,7 @@ function whenText(u, r) {
   return r.s ? `${dayTxt}, ${r.s}${r.en ? "–" + r.en : ""}` : `${dayTxt} · ${t.allday}`;
 }
 function reminderText(u, r) {
-  return `⏰ <b>${esc(r.t)}</b>\n🗓️ ${esc(whenText(u, r))} · ${esc(r.cal)}${r.l ? "\n📍 " + esc(r.l) : ""}`;
+  return `⏰ ${r.w ? "<i>" + esc(r.w) + "</i> · " : ""}<b>${esc(r.t)}</b>\n🗓️ ${esc(whenText(u, r))} · ${esc(r.cal)}${r.l ? "\n📍 " + esc(r.l) : ""}`;
 }
 function buttons(u, r) {
   const t = L(u), id = `${r.c}|${r.e}|${r.d.replace(/-/g, "")}`;
@@ -383,7 +385,7 @@ async function eventsFor(env, uid, from, to) {
       const rec = isRec(e);
       if (!rec && e.repeat && e.repeat !== "none") continue;
       for (const day of rec ? occurrences(e, from, to) : [e.date]) {
-        out.push({ c: g.id, e: e.id, d: day, t: e.title || "", s: e.allDay ? "" : e.start || "", en: e.allDay ? "" : e.end || "", l: e.location || "", n: e.notes || "", rp: e.repeat, iv: Math.max(1, Number(e.interval) || 1),
+        out.push({ c: g.id, e: e.id, d: day, w: whoOf(e, g), t: e.title || "", s: e.allDay ? "" : e.start || "", en: e.allDay ? "" : e.end || "", l: e.location || "", n: e.notes || "", rp: e.repeat, iv: Math.max(1, Number(e.interval) || 1),
           cal: g.name || "", rec, tz: e.tz || DEF_TZ, done: rec ? (e.doneDates || []).includes(day) : !!e.done, ro: g.roles?.[uid] === "viewer" });
       }
     }
@@ -443,7 +445,7 @@ async function tgRange(env, u, { days = 7, page = 0, query = "", edit = null } =
       lines.push("\n<b>" + esc(lbl.charAt(0).toUpperCase() + lbl.slice(1)) + "</b>");
     }
     const when = collapse ? dShort(u, x.d) + (x.s ? " " + x.s : "") : x.s;
-    const body = `${when ? "<b>" + when + "</b> " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>${collapse && x.rec ? ` <i>· 🔁 ${esc(repShort(u, x))}</i>` : ""}`;
+    const body = `${when ? "<b>" + when + "</b> " : ""}${x.w ? "<i>" + esc(x.w) + "</i> · " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>${collapse && x.rec ? ` <i>· 🔁 ${esc(repShort(u, x))}</i>` : ""}`;
     lines.push(`${n}. ${x.done ? "✅ <s>" + body + "</s>" : (x.d < today ? "⏳ " : "▫️ ") + body}`);
   });
   const hint = total ? (en ? "\n\n👇 Tap the number to mark done, postpone or edit." : "\n\n👇 Toque no número para marcar cumprido, adiar ou editar.") : "\n" + (search ? (en ? "Nothing found." : "Nada encontrado.") : t.noEvents);
@@ -462,7 +464,7 @@ async function tgDayOne(env, u, offset) {
   const t = L(u), tz = u.tz || DEF_TZ;
   const from = localYmd(Date.now() + offset * 86400000, tz);
   const list = (await eventsFor(env, u.uid, from, from)).slice(0, 40);
-  const lines = list.map((x, i) => { const body = `${x.s ? "<b>" + x.s + "</b> " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>`; return `${i + 1}. ${x.done ? "✅ <s>" + body + "</s>" : "▫️ " + body}`; });
+  const lines = list.map((x, i) => { const body = `${x.s ? "<b>" + x.s + "</b> " : ""}${x.w ? "<i>" + esc(x.w) + "</i> · " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>`; return `${i + 1}. ${x.done ? "✅ <s>" + body + "</s>" : "▫️ " + body}`; });
   const hint = list.length ? (u.lang === "en" ? "\n\n👇 Tap the number to mark done, postpone or edit." : "\n\n👇 Toque no número para marcar cumprido, adiar ou editar.") : "\n" + t.noEvents;
   const rows = numRows(list.map((x, i) => ({ text: (x.done ? "✅" : "") + (i + 1), callback_data: "o|" + evId(x) })));
   rows.push([{ text: "📅 " + (u.lang === "en" ? "Next days" : "Próximos dias"), callback_data: "p|7|0" }, { text: "📱 " + t.open, url: APP_URL }]);
@@ -474,7 +476,8 @@ async function evCardMsg(env, u, c, e, day) {
   if (!ev || !g) return null;
   const rec = isRec(ev), done = rec ? (ev.doneDates || []).includes(day) : !!ev.done, en = u.lang === "en", t = L(u);
   const r = { c, e, d: day, t: ev.title || "", s: ev.allDay ? "" : ev.start || "", en: ev.allDay ? "" : ev.end || "", l: ev.location || "", cal: g.name || "", tz: ev.tz || DEF_TZ };
-  let text = (done ? "✅ " : "📌 ") + `<b>${esc(r.t)}</b>\n🗓️ ${esc(whenText(u, r))} · ${esc(r.cal)}${r.l ? "\n📍 " + esc(r.l) : ""}${ev.notes ? "\n📝 " + esc(ev.notes) : ""}${rec ? (en ? "\n🔁 repeats" : "\n🔁 se repete") : ""}`;
+  const w = whoOf(ev, g);
+  let text = (done ? "✅ " : "📌 ") + `${w ? "<i>" + esc(w) + "</i> · " : ""}<b>${esc(r.t)}</b>\n🗓️ ${esc(whenText(u, r))} · ${esc(r.cal)}${r.l ? "\n📍 " + esc(r.l) : ""}${ev.notes ? "\n📝 " + esc(ev.notes) : ""}${rec ? (en ? "\n🔁 repeats" : "\n🔁 se repete") : ""}`;
   if (done) text += "\n<b>" + (en ? "Done" : "Cumprido") + (rec ? "" : ev.doneByName ? (en ? " by " : " por ") + esc(ev.doneByName) : "") + "</b>";
   const id = evId(r), rows = [];
   if (g.roles?.[u.uid] !== "viewer") {
@@ -541,7 +544,7 @@ async function applyEdit(env, u, pend, text) {
   if (!upd) return;
   if (rec && (f === "d" || f === "h")) {
     const copy = { title: ev.title, notes: ev.notes || "", location: ev.location || "", allDay: !!ev.allDay, start: ev.start || "", end: ev.end || "",
-      reminder: ev.reminder ?? -1, repeat: "none", interval: 1, endType: "never", until: "", count: 0, tz: ev.tz || DEF_TZ, countries: ev.countries || ["BR"], date: day, ...upd,
+      reminder: ev.reminder ?? -1, repeat: "none", interval: 1, endType: "never", until: "", count: 0, tz: ev.tz || DEF_TZ, countries: ev.countries || ["BR"], forUid: ev.forUid || ev.createdBy || "", forName: ev.forName || ev.createdByName || "", date: day, ...upd,
       createdBy: u.uid, createdByName: u.name || "" };
     const nid = newId();
     await commit(env, [wCreate(`groups/${c}/events`, nid, copy, ["createdAt"]), wUpdate(path, {}, { union: { exDates: [day] }, now: ["updatedAt"] })]);
@@ -636,7 +639,7 @@ async function tgDaily(env, uid, u, plan) {
   }
   if (!list.length && !low && !shop) return;
   const dTxt = parseU(day).toLocaleDateString(u.lang === "en" ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
-  const parts = [t.dailyHead(dTxt), list.length ? t.events + "\n" + list.map((x) => `${x.done ? "✅" : "•"} ${x.s ? "<b>" + x.s + "</b> " : ""}${esc(x.t)}`).join("\n") : t.noEvents];
+  const parts = [t.dailyHead(dTxt), list.length ? t.events + "\n" + list.map((x) => `${x.done ? "✅" : "•"} ${x.s ? "<b>" + x.s + "</b> " : ""}${x.w ? "<i>" + esc(x.w) + "</i> · " : ""}${esc(x.t)}`).join("\n") : t.noEvents];
   if (low) parts.push(t.low(low));
   if (shop) parts.push(t.shop(shop));
   await tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: parts.join("\n\n"), reply_markup: { inline_keyboard: [[{ text: "📱 " + t.open, url: APP_URL }]] } });
@@ -721,7 +724,7 @@ async function applyAction(env, u, a, c, e, day) {
   const upd = { date, ...(ev.allDay ? {} : { start, end }) };
   if (rec) {
     const copy = { title: ev.title, notes: ev.notes || "", location: ev.location || "", allDay: !!ev.allDay, start: ev.start || "", end: ev.end || "",
-      reminder: ev.reminder ?? -1, repeat: "none", interval: 1, endType: "never", until: "", count: 0, tz: ev.tz || DEF_TZ, countries: ev.countries || ["BR"], ...upd,
+      reminder: ev.reminder ?? -1, repeat: "none", interval: 1, endType: "never", until: "", count: 0, tz: ev.tz || DEF_TZ, countries: ev.countries || ["BR"], forUid: ev.forUid || ev.createdBy || "", forName: ev.forName || ev.createdByName || "", ...upd,
       postponedFrom: day, createdBy: u.uid, createdByName: name };
     await commit(env, [wCreate(`groups/${c}/events`, newId(), copy, ["createdAt"]), wUpdate(path, {}, { union: { exDates: [day] }, now: ["updatedAt"] })]);
   } else {
@@ -761,7 +764,7 @@ async function pushReminder(env, uid, u, r) {
   const t = L(u), d8 = r.d.replace(/-/g, "");
   const sigBase = `${uid}|${r.c}|${r.e}|${d8}`;
   await pushTo(env, uid, u.fcm, async () => ({
-    title: "⏰ " + r.t, body: whenText(u, r) + " · " + r.cal + (r.l ? " · 📍 " + r.l : ""), tag: `${r.c}/${r.e}/${r.d}`,
+    title: "⏰ " + (r.w ? r.w + " · " : "") + r.t, body: whenText(u, r) + " · " + r.cal + (r.l ? " · 📍 " + r.l : ""), tag: `${r.c}/${r.e}/${r.d}`,
     url: APP_URL + "?dia=" + r.d, act: `${self_url(env)}/act?u=${uid}&c=${r.c}&e=${r.e}&d=${d8}&s=${await sign(env, sigBase)}`,
     a1: t.done, a2: r.s ? t.h1 : t.d1, a2k: r.s ? "h" : "t",
   }));

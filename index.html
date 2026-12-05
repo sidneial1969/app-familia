@@ -214,6 +214,7 @@
   .av-row { display: flex; align-items: center; gap: 10px; padding: 12px 0 2px; border-top: 1px solid var(--line); margin-top: 12px; }
   .av-check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 8px; color: var(--ink2); }
   .av-check input { width: 18px; height: 18px; accent-color: var(--brand); }
+  .who { font-family: "Snell Roundhand", "Segoe Script", "Bradley Hand", "Brush Script MT", "Apple Chancery", cursive; font-style: italic; font-weight: 700; font-size: 1.12em; color: var(--brand); margin-right: 6px; letter-spacing: .2px; }
   .flags { margin-left: 6px; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
   .ctybar { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
   .ctybar .chip { padding: 5px 11px; font-size: 13px; }
@@ -515,7 +516,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
-import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1200";
+import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1210";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
@@ -566,10 +567,15 @@ if (LANG === "en") {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.20.0";
-const APP_BUILD = "04/12/2026 22:34";
+const APP_VERSION = "1.21.0";
+const APP_BUILD = "04/12/2026 22:36";
 const CHANGELOG = [
-  { v: "1.20.0", d: APP_BUILD, items: [
+  { v: "1.21.0", d: APP_BUILD, items: [
+    "Agenda compartilhada: o nome de quem é o compromisso aparece na frente do título, em letra de mão",
+    "Novo campo \"De quem é\" ao criar ou editar um compromisso: dá para lançar um compromisso que pertence a outra pessoa da agenda",
+    "O nome também aparece no Telegram e na notificação",
+  ] },
+  { v: "1.20.0", d: "04/12/2026 22:34", items: [
     "🔎 Procurar compromisso na Agenda (lupa no topo): busca no título, local e observação, dos últimos 3 meses aos próximos 12",
     "Telegram /proximos: botões 7 dias, 30 dias, 3 meses, 6 meses e 12 meses, com páginas; compromisso que se repete aparece uma vez só nos períodos longos",
     "Telegram /buscar: procura um compromisso (ex.: /buscar consulta)",
@@ -1281,6 +1287,10 @@ function repeatText(e) {
     : e.endType === "until" && e.until ? ` · até ${parseYmd(e.until).toLocaleDateString(LOC)}` : "";
   return base + end;
 }
+// "De quem é" o compromisso: nome em letra de mão na frente do título (só em agenda compartilhada)
+const evOwner = (e) => e.forName || e.createdByName || "";
+const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+const whoTag = (e) => { const g = groupById(e.calId); return g && (g.memberIds || []).length > 1 && evOwner(e) ? `<span class="who">${esc(firstName(evOwner(e)))}</span>` : ""; };
 const evSort = (a, b) => (a.date + (a.allDay ? "00" : a.start || "")).localeCompare(b.date + (b.allDay ? "00" : b.start || ""));
 // Junta eventos simples (da consulta por data) com as repetições, para um período
 function visibleFrom(store, from, to) {
@@ -1374,6 +1384,7 @@ function postponeModal(key) {
         if (isRec(ev)) {
           const copy = { title: ev.title, notes: ev.notes || "", location: ev.location || "", allDay: !!ev.allDay, start: ev.start || "", end: ev.end || "",
             reminder: ev.reminder ?? -1, repeat: "none", interval: 1, endType: "never", until: "", count: 0, ...upd,
+            ...(ev.forUid ? { forUid: ev.forUid, forName: ev.forName || "" } : { forUid: ev.createdBy || "", forName: ev.createdByName || "" }), tz: ev.tz || MY_TZ, countries: ctyOf(ev),
             postponedFrom: day, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() };
           await addDoc(collection(db, "groups", cid, "events"), copy);
           await updateDoc(doc(db, "groups", cid, "events", eid), { exDates: arrayUnion(day), updatedAt: serverTimestamp() });
@@ -1400,7 +1411,7 @@ function evCard(e, withDate = false) {
     const to = parseYmd(e._to);
     return `<div class="ev done" data-ev="${e.calId}/${e.id}/${e._to}" data-src="${withDate ? "up" : "m"}" style="opacity:.85">
       <div class="time"><b style="font-size:13px">↪️</b><span>adiado</span></div><div class="bar" style="background:${ST_COLOR.post}"></div>
-      <div class="grow"><div class="t">${esc(e.title)}${flagsOf(e)}</div>
+      <div class="grow"><div class="t">${whoTag(e)}${esc(e.title)}${flagsOf(e)}</div>
         <div class="muted small">${esc(e.calName)} · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado para ${to.toLocaleDateString(LOC, { weekday: "short", day: "2-digit", month: "2-digit" })}${!e.allDay && e.start ? " às " + esc(e.start) : ""}</span></div></div></div>`;
   }
   const left = withDate
@@ -1415,7 +1426,7 @@ function evCard(e, withDate = false) {
     : e.postponedFrom ? ` · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado (era ${parseYmd(e.postponedFrom).toLocaleDateString(LOC, { day: "2-digit", month: "2-digit" })})</span>` : "";
   return `<div class="ev ${done ? "done" : ""}" data-ev="${key}" data-src="${withDate ? "up" : "m"}">
     ${left}<div class="bar" style="background:${esc(evColor(e))}"></div>
-    <div class="grow"><div class="t">${esc(e.title)}${flagsOf(e)}</div>
+    <div class="grow"><div class="t">${whoTag(e)}${esc(e.title)}${flagsOf(e)}</div>
       <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}${isRec(e) ? " · 🔁" : ""}${doneTxt}</div></div>
     ${ed ? `<div class="acts"><button class="chk ${done ? "on" : ""}" data-done="${key}" title="${done ? "Desmarcar" : "Marcar como cumprido"}">✓</button>${done ? "" : `<button class="post" data-post="${key}" title="Adiar">⏰ Adiar</button>`}</div>`
       : done ? `<div class="acts"><span class="chk on">✓</span></div>` : ""}
@@ -1504,7 +1515,7 @@ $("evSearchBtn").onclick = () => {
       const hits = pool.filter((e) => { const h = normQ([e.title, e.location, e.notes, e.calName].join(" ")); return q.every((w) => h.includes(w)); });
       let last = "";
       res.innerHTML = hits.length ? hits.slice(0, 120).map((e) => {
-        const mk = e.date.slice(0, 7), head = mk !== last ? (last = mk, `<div class="muted small" style="margin:12px 0 4px;font-weight:700;text-transform:capitalize">${parseYmd(e.date).toLocaleDateString(LOC, { month: "long", year: "numeric" })}</div>`) : "";
+        const mk = e.date.slice(0, 7), head = mk !== last ? (last = mk, `<div class="muted small" style="margin:12px 0 4px;font-weight:700">${(() => { const t = parseYmd(e.date).toLocaleDateString(LOC, { month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</div>`) : "";
         return head + evCard({ ...e, color: e.color }, true).replace('class="ev', `data-es="1" class="ev`) + (e._count ? `<div class="muted small" style="margin:-6px 0 8px 12px">🔁 ${esc(repeatText(e))}</div>` : "");
       }).join("") : `<div class="muted small">Nada encontrado.</div>`;
       res.querySelectorAll("[data-done]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); toggleEvDone(b.dataset.done); close(); });
@@ -1540,6 +1551,7 @@ function eventModal(ev, occDate = null) {
     <label class="f">Título</label><input type="text" id="evTitle" value="${esc(v.title)}" ${dis} placeholder="Ex.: Aniversário, consulta, culto">
     <div class="grid2">
       <div><label class="f">Calendário</label><select id="evCal" ${ro || ev ? "disabled" : ""}>${calOpts}</select></div>
+      <div id="evForBox"><label class="f">De quem é</label><select id="evFor" ${dis}></select></div>
       <div><label class="f" id="evDateLbl">${isRec(v) ? "Começa em" : "Data"}</label><input type="date" id="evDate" value="${esc(v.date)}" ${dis}></div>
     </div>
     ${ev && isRec(ev) ? `<div class="dica" style="margin-top:10px">🔁 Compromisso que se repete${occDate ? ` — você abriu o dia <b>${parseYmd(occDate).toLocaleDateString(LOC)}</b>` : ""}. Alterar aqui muda <b>todas</b> as repetições.</div>` : ""}
@@ -1605,11 +1617,25 @@ function eventModal(ev, occDate = null) {
     m.querySelector("#evEnd2").addEventListener("change", refreshRep);
     refreshRep();
     m.querySelector("#evCancel").onclick = close;
+    // "De quem é": membros da agenda escolhida (padrão: quem está criando)
+    const forSel = m.querySelector("#evFor");
+    const fillFor = () => {
+      const g = groupById(m.querySelector("#evCal").value) || cal;
+      const ids = g?.memberIds || [S.user.uid];
+      const cur = forSel.value || ev?.forUid || (ev ? ev.createdBy : S.user.uid);
+      const names = ids.map((uid) => [uid, g?.memberNames?.[uid] || (uid === S.user.uid ? S.myName : "—")]);
+      if (ev?.forUid && !ids.includes(ev.forUid)) names.push([ev.forUid, ev.forName || "—"]);
+      forSel.innerHTML = names.map(([uid, n]) => `<option value="${uid}" ${uid === cur ? "selected" : ""}>${esc(n)}${uid === S.user.uid ? " (você)" : ""}</option>`).join("");
+      m.querySelector("#evForBox").classList.toggle("hidden", names.length < 2);
+    };
+    fillFor();
+    m.querySelector("#evCal").addEventListener("change", () => { forSel.value = ""; fillFor(); });
     const read = () => ({
       title: m.querySelector("#evTitle").value.trim(), date: m.querySelector("#evDate").value,
       allDay: m.querySelector("#evAll").checked, start: m.querySelector("#evStart").value, end: m.querySelector("#evEnd").value,
       location: m.querySelector("#evLoc").value.trim(), reminder: Number(m.querySelector("#evRem").value), notes: m.querySelector("#evNotes").value.trim(),
       countries: evCty.countries,
+      forUid: forSel.value || S.user.uid, forName: (forSel.selectedOptions[0]?.textContent || S.myName).replace(/ \(você\)$/, ""),
       ...readRep(),
     });
     if (ev) {

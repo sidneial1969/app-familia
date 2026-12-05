@@ -276,6 +276,10 @@ export const EN = {
   "Telegram: listas alinhadas à esquerda e numeradas, com botões de número": "Telegram: left-aligned numbered lists, with number buttons",
   "🔎 Procurar compromisso": "🔎 Search appointments", "Procurar compromisso": "Search appointments", "Ex.: consulta, dentista, boleto": "E.g.: appointment, dentist, bill",
   "Procura no título, local e observação, nos últimos 3 meses e nos próximos 12 meses.": "Searches title, location and notes, in the last 3 months and the next 12 months.",
+  "Agenda compartilhada: o nome de quem é o compromisso aparece na frente do título, em letra de mão": "Shared calendar: the name of whose appointment it is shows before the title, in handwriting",
+  "Novo campo \"De quem é\" ao criar ou editar um compromisso: dá para lançar um compromisso que pertence a outra pessoa da agenda": "New \"Whose is it\" field when creating or editing an appointment: you can add an appointment that belongs to someone else in the calendar",
+  "O nome também aparece no Telegram e na notificação": "The name also shows on Telegram and in notifications",
+  "De quem é": "Whose is it",
   // ---- avisos ----
   "Avisos": "Alerts", "Lembretes da agenda mesmo com o app fechado.": "Calendar reminders even with the app closed.",
   "📱 Notificação neste aparelho": "📱 Notifications on this device", "✈️ Telegram": "✈️ Telegram", "Ativar": "Turn on", "Desligar": "Turn off", "Conectar": "Connect",
