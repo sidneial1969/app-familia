@@ -211,6 +211,10 @@
   .stepper .q small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-top: -3px; }
   .sortbox { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--muted); }
   .sortbox select { width: auto; max-width: 190px; padding: 6px 28px 6px 10px; font-size: 13px; font-weight: 600; border-radius: 10px; background-color: var(--card); color: var(--ink2); }
+  .flags { margin-left: 6px; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
+  .ctybar { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+  .ctybar .chip { padding: 5px 11px; font-size: 13px; }
+  .ctybar .lbl { font-size: 12px; color: var(--muted); font-weight: 700; margin-right: 2px; white-space: nowrap; }
   .stock-actions { display: grid; grid-template-columns: 1.15fr 1.15fr .8fr; gap: 8px; margin-top: 10px; }
   .stock-actions .btn { padding: 10px 6px; font-size: 14px; min-width: 0; }
   .qtybox { flex: none; min-width: 52px; text-align: center; background: var(--bg2); border-radius: 12px; padding: 5px 8px; font-weight: 800; font-variant-numeric: tabular-nums; font-size: 16px; line-height: 1.1; }
@@ -338,6 +342,7 @@
       <div class="head-spacer hidden" id="headSpacer"></div>
       <div class="top-btns"><button class="round-btn hidden" id="btnNotif" title="Ativar lembretes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
       <a class="round-btn" id="btnHelp" href="tutorial.html" title="Como usar o app (tutorial)" style="text-decoration:none;font-weight:800;font-size:17px;color:inherit">?</a>
+      <button class="round-btn" id="btnCountry" title="País" style="font-size:20px"></button>
       <button class="round-btn" id="btnTheme" title="Tema"></button></div>
     </div>
   </header>
@@ -353,6 +358,7 @@
 
     <!-- AGENDA -->
     <div id="tab-agenda">
+      <div class="ctybar hidden" data-ctybar></div>
       <div class="card">
         <div class="cal-head">
           <h2 id="monthTitle"></h2>
@@ -371,6 +377,7 @@
 
     <!-- COMPRAS -->
     <div id="tab-compras" class="hidden">
+      <div class="ctybar hidden" data-ctybar></div>
       <div id="listArea">
         <div class="hero">
           <div class="row"><div class="grow"><div class="lbl" id="shopName">Lista</div><div class="big" id="shopProgress">0 de 0</div></div><div style="font-size:34px">🛒</div></div>
@@ -400,6 +407,7 @@
 
     <!-- ESTOQUE -->
     <div id="tab-estoque" class="hidden">
+      <div class="ctybar hidden" data-ctybar></div>
       <div id="stockArea">
         <div class="stats">
           <button class="stat brand" data-sf="all"><b id="stTotal">0</b><span>Itens</span></button>
@@ -505,10 +513,18 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.15.1";
-const APP_BUILD = "04/12/2026 20:53";
+const APP_VERSION = "1.16.0";
+const APP_BUILD = "04/12/2026 21:07";
 const CHANGELOG = [
-  { v: "1.15.1", d: APP_BUILD, items: [
+  { v: "1.16.0", d: APP_BUILD, items: [
+    "Brasil 🇧🇷 e Estados Unidos 🇺🇸: botão da bandeira no alto escolhe onde você está comprando",
+    "Cada produto, item da lista e compromisso mostra a bandeira do país (as duas, se for dos dois)",
+    "Preços em R$ ou US$ conforme o país; totais da lista separados por moeda",
+    "Filtro \"Mostrar: 🌎 Todos / 🇧🇷 Brasil / 🇺🇸 EUA\" na Agenda, Compras e Estoque",
+    "Produto comprado nos dois países ganha as duas bandeiras automaticamente",
+    "Unidades americanas: lb, oz, fl oz, gal, ct",
+  ] },
+  { v: "1.15.1", d: "04/12/2026 20:53", items: [
     "Janelas abertas não fazem mais a tela de trás rolar junto",
     "Itens do estoque: ordenar por nome (A→Z / Z→A), acabando primeiro, menor quantidade ou local",
   ] },
@@ -673,7 +689,7 @@ const COLORS = ["#5b63e6", "#e8603c", "#16a06a", "#a855f7", "#eab308", "#ec4899"
 const ROLE_LABEL = { owner: "dono", editor: "editor", viewer: "leitor" };
 const REMINDERS = [[-1, "Sem lembrete"], [0, "Na hora"], [10, "10 min antes"], [30, "30 min antes"], [60, "1 hora antes"], [120, "2 horas antes"], [1440, "1 dia antes"], [2880, "2 dias antes"]];
 const LOCATIONS = ["Despensa", "Geladeira", "Freezer", "Armário", "Banheiro", "Lavanderia"];
-const UNITS = ["un", "kg", "g", "L", "ml", "pct", "cx", "dz", "rolo"];
+const UNITS = ["un", "kg", "g", "L", "ml", "pct", "cx", "dz", "rolo", "lb", "oz", "fl oz", "gal", "ct"];
 const ACTION_LABEL = {
   acesso: "abriu o app", login: "entrou", evento_criado: "criou evento", evento_editado: "editou evento", evento_excluido: "excluiu evento",
   item_adicionado: "adicionou à lista", item_comprado: "comprou", estoque_entrada: "deu entrada no estoque", estoque_baixa: "deu baixa no estoque",
@@ -693,6 +709,29 @@ const ICON = {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// ---------- País (🇧🇷 / 🇺🇸) e moeda ----------
+const FLAG = { BR: "🇧🇷", US: "🇺🇸" }, CUR = { BR: "BRL", US: "USD" }, CTY_NAME = { BR: "Brasil", US: "Estados Unidos" };
+const ctyOf = (x) => (Array.isArray(x?.countries) && x.countries.length ? [...new Set(x.countries)] : ["BR"]).sort((a, b) => (a === "BR" ? -1 : b === "BR" ? 1 : 0));
+const flagsOf = (x) => `<span class="flags" title="${ctyOf(x).map((c) => CTY_NAME[c]).join(" e ")}">${ctyOf(x).map((c) => FLAG[c] || "").join("")}</span>`;
+const ctyOk = (x) => !S.countryFilter || S.countryFilter === "all" || ctyOf(x).includes(S.countryFilter);
+const moneyC = (v, c = "BR") => (Number(v) || 0).toLocaleString(c === "US" ? "en-US" : "pt-BR", { style: "currency", currency: CUR[c] || "BRL" });
+const priceCty = (x) => x?.priceCountry || x?.country || (ctyOf(x).length === 1 ? ctyOf(x)[0] : "BR");
+function moneySum(arr) { // soma por moeda: "R$ 10,00 + US$ 5.00"
+  const t = {}; arr.forEach((i) => { const c = priceCty(i); t[c] = (t[c] || 0) + (Number(i.price) || 0) * (Number(i.qty) || 1); });
+  const ks = Object.keys(t).sort((a, b) => (a === "BR" ? -1 : 1));
+  return ks.length ? ks.map((c) => moneyC(t[c], c)).join(" + ") : moneyC(0, S.country);
+}
+function ctyPickerHtml(sel, dis = "") {
+  return `<label class="f">País</label><div class="row" style="gap:8px" data-ctypick>${["BR", "US"].map((c) => `<button type="button" class="chip ${sel.includes(c) ? "on" : ""}" data-cty="${c}" ${dis}>${FLAG[c]} ${CTY_NAME[c]}</button>`).join("")}</div>`;
+}
+function bindCtyPicker(m, state) {
+  m.querySelectorAll("[data-ctypick] [data-cty]").forEach((b) => b.onclick = () => {
+    const c = b.dataset.cty, has = state.countries.includes(c);
+    if (has && state.countries.length === 1) return toast("Escolha pelo menos um país.");
+    state.countries = has ? state.countries.filter((x) => x !== c) : [...state.countries, c];
+    b.classList.toggle("on", !has);
+  });
+}
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -855,6 +894,7 @@ const S = {
   events: {}, upcoming: {}, recur: {},
   currentList: localStorage.getItem("af_list") || null,
   items: [], stock: [], stockFilter: "all", stockEdit: false,
+  country: localStorage.getItem("af_country") || "BR", countryFilter: localStorage.getItem("af_ctyFilter") || "all",
   unsub: { groups: null, invites: null, events: [], upcoming: [], recur: [], items: null, stock: null, me: null },
   bootstrapped: false,
 };
@@ -1153,8 +1193,8 @@ function visibleFrom(store, from, to) {
   const out = [];
   for (const c of calendars()) {
     if (S.hiddenCals.has(c.id)) continue;
-    for (const ev of store[c.id] || []) if (!isRec(ev)) out.push({ ...ev, color: c.color, calName: c.name });
-    for (const ser of S.recur[c.id] || []) for (const o of occurrences(ser, from, to)) out.push({ ...o, color: c.color, calName: c.name });
+    for (const ev of store[c.id] || []) if (!isRec(ev) && ctyOk(ev)) out.push({ ...ev, color: c.color, calName: c.name });
+    for (const ser of S.recur[c.id] || []) if (ctyOk(ser)) for (const o of occurrences(ser, from, to)) out.push({ ...o, color: c.color, calName: c.name });
   }
   return out.sort(evSort);
 }
@@ -1265,7 +1305,7 @@ function evCard(e, withDate = false) {
     const to = parseYmd(e._to);
     return `<div class="ev done" data-ev="${e.calId}/${e.id}/${e._to}" data-src="${withDate ? "up" : "m"}" style="opacity:.85">
       <div class="time"><b style="font-size:13px">↪️</b><span>adiado</span></div><div class="bar" style="background:${ST_COLOR.post}"></div>
-      <div class="grow"><div class="t">${esc(e.title)}</div>
+      <div class="grow"><div class="t">${esc(e.title)}${flagsOf(e)}</div>
         <div class="muted small">${esc(e.calName)} · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado para ${to.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })}${!e.allDay && e.start ? " às " + esc(e.start) : ""}</span></div></div></div>`;
   }
   const left = withDate
@@ -1280,7 +1320,7 @@ function evCard(e, withDate = false) {
     : e.postponedFrom ? ` · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado (era ${parseYmd(e.postponedFrom).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })})</span>` : "";
   return `<div class="ev ${done ? "done" : ""}" data-ev="${key}" data-src="${withDate ? "up" : "m"}">
     ${left}<div class="bar" style="background:${esc(evColor(e))}"></div>
-    <div class="grow"><div class="t">${esc(e.title)}</div>
+    <div class="grow"><div class="t">${esc(e.title)}${flagsOf(e)}</div>
       <div class="muted small">${when}${esc(e.calName)}${e.location ? " · 📍 " + esc(e.location) : ""}${e.reminder >= 0 ? " · 🔔" : ""}${isRec(e) ? " · 🔁" : ""}${doneTxt}</div></div>
     ${ed ? `<div class="acts"><button class="chk ${done ? "on" : ""}" data-done="${key}" title="${done ? "Desmarcar" : "Marcar como cumprido"}">✓</button>${done ? "" : `<button class="post" data-post="${key}" title="Adiar">⏰ Adiar</button>`}</div>`
       : done ? `<div class="acts"><span class="chk on">✓</span></div>` : ""}
@@ -1345,6 +1385,7 @@ function eventModal(ev, occDate = null) {
   const ro = ev && !canEdit(cal);
   const v = ev || { title: "", date: S.selDay, allDay: false, start: "09:00", end: "10:00", location: "", notes: "", reminder: 30, calId: editable[0].id };
   const dis = ro ? "disabled" : "";
+  const evCty = { countries: ev ? ctyOf(ev) : [S.country] };
   const calOpts = (ev ? [cal] : editable).map((c) => `<option value="${c.id}" ${c.id === v.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("");
   openModal(`
     <h3>${ev ? (ro ? "Evento" : "Editar evento") : "Novo evento"}</h3>
@@ -1375,6 +1416,7 @@ function eventModal(ev, occDate = null) {
     </div>
     <label class="f">Local</label><input type="text" id="evLoc" value="${esc(v.location || "")}" ${dis}>
     <label class="f">Lembrete</label><select id="evRem" ${dis}>${REMINDERS.map(([mm, l]) => `<option value="${mm}" ${Number(v.reminder) === mm ? "selected" : ""}>${l}</option>`).join("")}</select>
+    ${ctyPickerHtml(ev ? ctyOf(ev) : [S.country], dis)}
     <label class="f">Observações</label><textarea id="evNotes" rows="3" ${dis}>${esc(v.notes || "")}</textarea>
     ${ev?.createdByName ? `<p class="muted small">Criado por ${esc(ev.createdByName)}</p>` : ""}
     ${ev ? `<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
@@ -1419,6 +1461,7 @@ function eventModal(ev, occDate = null) {
       title: m.querySelector("#evTitle").value.trim(), date: m.querySelector("#evDate").value,
       allDay: m.querySelector("#evAll").checked, start: m.querySelector("#evStart").value, end: m.querySelector("#evEnd").value,
       location: m.querySelector("#evLoc").value.trim(), reminder: Number(m.querySelector("#evRem").value), notes: m.querySelector("#evNotes").value.trim(),
+      countries: evCty.countries,
       ...readRep(),
     });
     if (ev) {
@@ -1426,6 +1469,7 @@ function eventModal(ev, occDate = null) {
       m.querySelector("#evIcs").onclick = () => downloadIcs({ ...ev, ...read() });
     }
     if (ro) return;
+    bindCtyPicker(m, evCty);
     m.querySelector("#evSave").onclick = async (b) => {
       const d = read();
       if (!d.title) { toast("Dê um título ao evento."); return; }
@@ -1778,8 +1822,8 @@ function itemRow(it, editable) {
   return `<div class="item ${it.done ? "done" : ""}" data-item="${it.id}">
     <button class="check" data-check="${it.id}" ${editable ? "" : "disabled"} aria-label="Marcar como comprado">${it.done ? ICON.check : ""}</button>
     ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<div class="thumb">🛒</div>`}
-    <div class="grow"><div class="name ellipsis">${esc(it.name)}</div>${sub ? `<div class="muted small ellipsis">${sub}</div>` : ""}</div>
-    ${it.price ? `<div class="price">${money(total)}</div>` : ""}
+    <div class="grow"><div class="name ellipsis">${esc(it.name)}${flagsOf(it)}</div>${sub ? `<div class="muted small ellipsis">${sub}</div>` : ""}</div>
+    ${it.price ? `<div class="price">${moneyC(total, priceCty(it))}</div>` : ""}
   </div>`;
 }
 // ---------- Ordenação das listas ----------
@@ -1823,8 +1867,8 @@ function renderCompras() {
   const editable = canEdit(g);
   $("quickItem").disabled = !editable; $("btnAddQuick").disabled = !editable; $("btnScanQuick").disabled = !editable;
   $("quickItem").placeholder = editable ? "Adicionar item à lista…" : "Você é leitor nesta lista";
-  const pending = S.items.filter((i) => !i.done).sort(SHOP_SORTS[S.shopSort][1]);
-  const done = S.items.filter((i) => i.done).sort((a, b) => (b.doneAt?.seconds || 0) - (a.doneAt?.seconds || 0));
+  const pending = S.items.filter((i) => !i.done && ctyOk(i)).sort(SHOP_SORTS[S.shopSort][1]);
+  const done = S.items.filter((i) => i.done && ctyOk(i)).sort((a, b) => (b.doneAt?.seconds || 0) - (a.doneAt?.seconds || 0));
   $("itemsPending").innerHTML = pending.length ? pending.map((i) => itemRow(i, editable)).join("") : `<div class="empty"><div class="big">✨</div>Nada pendente. Adicione itens acima.</div>`;
   $("itemsDone").innerHTML = done.length ? done.map((i) => itemRow(i, editable)).join("") : `<div class="empty small">Nenhum item comprado ainda.</div>`;
   $("cntPending").textContent = pending.length; $("cntDone").textContent = done.length;
@@ -1837,7 +1881,7 @@ function renderCompras() {
   $("shopName").textContent = g.name;
   $("shopProgress").textContent = total ? `${done.length} de ${total} comprados` : "Lista vazia";
   $("shopBar").style.width = total ? (done.length / total * 100) + "%" : "0";
-  $("totPending").textContent = money(sum(pending)); $("totDone").textContent = money(sum(done));
+  $("totPending").textContent = moneySum(pending); $("totDone").textContent = moneySum(done);
   document.querySelectorAll("#tab-compras [data-check]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); toggleDone(b.dataset.check); });
   document.querySelectorAll("#tab-compras [data-item]").forEach((r) => r.onclick = () => { const it = S.items.find((x) => x.id === r.dataset.item); it && itemModal(it); });
 }
@@ -1861,7 +1905,7 @@ async function toggleDone(id) {
 function recordPrice(listId, it) {
   return addDoc(collection(db, "groups", listId, "prices"), {
     key: priceKey(it), name: it.name, barcode: it.barcode || "", price: Number(it.price), unit: it.unit || "un",
-    store: it.store || "", date: serverTimestamp(), byName: S.myName,
+    store: it.store || "", date: serverTimestamp(), byName: S.myName, country: priceCty(it),
   }).catch((e) => console.warn(e));
 }
 async function addQuick() {
@@ -1871,7 +1915,8 @@ async function addQuick() {
   const last = await lastPriceFor({ name });
   try {
     await addDoc(collection(db, "groups", S.currentList, "items"), {
-      name, qty: 1, unit: "un", price: last?.price || 0, store: last?.store || "", barcode: "", photo: "", imageUrl: "", notes: "",
+      name, qty: 1, unit: "un", price: last && (last.country || "BR") === S.country ? last.price || 0 : 0, store: last && (last.country || "BR") === S.country ? last.store || "" : "", barcode: "", photo: "", imageUrl: "", notes: "",
+      countries: [S.country], priceCountry: S.country,
       done: false, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
     });
     logAction("item_adicionado", name);
@@ -1903,7 +1948,7 @@ function fromStockModal() {
     <div class="card flush" id="fsList" style="max-height:50vh;overflow-y:auto"></div>
     <div class="actions" style="position:sticky;bottom:-1px;background:var(--card);padding-top:10px"><button class="btn ghost" id="fsC">Cancelar</button><button class="btn primary" id="fsOk">Adicionar</button></div>`, (m, close) => {
     const draw = () => {
-      let arr = S.stock.filter((s) => !q || normKey(s.name).includes(q));
+      let arr = S.stock.filter((s) => ctyOk(s) && (!q || normKey(s.name).includes(q)));
       if (filter === "low") arr = arr.filter(isLow);
       if (filter === "sel") arr = arr.filter((s) => sel.has(s.id));
       arr.sort(FS_SORTS[sortBy][1]);
@@ -1912,7 +1957,7 @@ function fromStockModal() {
         return `<div class="item" style="cursor:default">
           <input type="checkbox" data-fsc="${s.id}" ${on ? "checked" : ""} style="width:22px;height:22px;flex:none">
           ${img ? `<img class="thumb" src="${esc(img)}" alt="">` : `<div class="thumb">📦</div>`}
-          <div class="grow" style="min-width:0"><div class="name ellipsis">${esc(s.name)}</div>
+          <div class="grow" style="min-width:0"><div class="name ellipsis">${esc(s.name)}${flagsOf(s)}</div>
             <div class="small muted">tem ${numStr(s.qty) || "0"} ${esc(s.unit || "un")}${isLow(s) ? ' · <span class="pill warn">acabando</span>' : ""}${already ? ' · <span class="pill ok">já na lista</span>' : ""}</div></div>
           ${on ? `<div class="stepper"><button data-fsm="${s.id}">−</button><div class="q">${numStr(sel.get(s.id))}<small>${esc(s.unit || "un")}</small></div><button data-fsp="${s.id}">+</button></div>` : ""}
         </div>`;
@@ -1941,7 +1986,7 @@ function fromStockModal() {
           const last = await lastPriceFor(s);
           await addDoc(collection(db, "groups", S.currentList, "items"), {
             name: s.name, qty, unit: s.unit || "un", price: last?.price || 0, store: last?.store || "", barcode: s.barcode || "",
-            photo: s.photo || "", imageUrl: s.imageUrl || "", notes: "", fromStock: true, done: false,
+            photo: s.photo || "", imageUrl: s.imageUrl || "", notes: "", fromStock: true, done: false, countries: ctyOf(s), priceCountry: S.country,
             createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
           });
           added++;
@@ -2024,7 +2069,7 @@ function itemModal(it, prefill = {}) {
   const g = groupById(S.currentList); if (!g) return;
   const editable = canEdit(g);
   const v = it || { name: "", qty: 1, unit: "un", price: 0, store: "", barcode: "", photo: "", imageUrl: "", notes: "", ...prefill };
-  const state = { photo: v.photo || "", imageUrl: v.imageUrl || "" };
+  const state = { photo: v.photo || "", imageUrl: v.imageUrl || "", countries: it ? ctyOf(it) : (prefill.countries || [S.country]) };
   const dis = editable ? "" : "disabled";
   const inStock = it ? findStock(it) : null;
   openModal(`
@@ -2033,13 +2078,14 @@ function itemModal(it, prefill = {}) {
     <div class="grid2">
       <div><label class="f">Quantidade</label><input type="text" inputmode="decimal" id="itQty" value="${esc(numStr(v.qty || 1))}" ${dis}></div>
       <div><label class="f">Unidade</label><select id="itUnit" ${dis}>${UNITS.map((u) => `<option ${u === v.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
-      <div><label class="f">Preço (R$ por unidade)</label><input type="text" inputmode="decimal" id="itPrice" value="${esc(numStr(v.price))}" placeholder="0,00" ${dis}></div>
+      <div><label class="f">Preço (${priceCty(v) === "US" ? "US$" : "R$"} por unidade)</label><input type="text" inputmode="decimal" id="itPrice" value="${esc(numStr(v.price))}" placeholder="0,00" ${dis}></div>
       <div><label class="f">Loja / mercado</label><input type="text" id="itStore" value="${esc(v.store)}" list="storesDL" ${dis}></div>
     </div>
     <datalist id="storesDL"></datalist>
     <label class="f">Código de barras</label>
     <div class="row"><input type="text" inputmode="numeric" id="itBar" value="${esc(v.barcode)}" ${dis}>${editable ? `<button class="btn small" id="itScan" type="button">Ler</button>` : ""}</div>
     ${photoFieldHtml(v, editable)}
+    ${ctyPickerHtml(it ? ctyOf(it) : (prefill.countries || [S.country]), dis)}
     <label class="f">Observação</label><textarea id="itNotes" rows="2" ${dis}>${esc(v.notes)}</textarea>
     ${it?.createdByName ? `<p class="muted small">Adicionado por ${esc(it.createdByName)}${it.doneByName ? " · comprado por " + esc(it.doneByName) : ""}${inStock ? ` · no estoque: ${numStr(inStock.qty)} ${esc(inStock.unit)}` : ""}</p>` : ""}
     <div class="section-title">Histórico de preços</div>
@@ -2058,10 +2104,11 @@ function itemModal(it, prefill = {}) {
       if (!hist.length) { m.querySelector("#itHist").textContent = "Ainda sem compras registradas. O preço é guardado quando você marca o item como comprado."; return; }
       const min = Math.min(...hist.map((h) => h.price));
       m.querySelector("#itHist").innerHTML = `<table class="cmp"><tr><th>Data</th><th>Loja</th><th>Preço</th></tr>${hist.slice(0, 12).map((h) =>
-        `<tr><td>${tsDate(h.date)?.toLocaleDateString("pt-BR") || "-"}</td><td>${esc(h.store || "-")}</td><td class="price ${h.price === min ? "best" : ""}">${money(h.price)}</td></tr>`).join("")}</table>`;
+        `<tr><td>${tsDate(h.date)?.toLocaleDateString("pt-BR") || "-"}</td><td>${esc(h.store || "-")}</td><td class="price ${h.price === min ? "best" : ""}">${moneyC(h.price, h.country || "BR")}</td></tr>`).join("")}</table>`;
     }).catch(() => { m.querySelector("#itHist").textContent = "Não foi possível carregar o histórico."; });
     if (!editable) return;
     bindPhoto(m, v, state);
+    bindCtyPicker(m, state);
     m.querySelector("#itScan").onclick = () => scanBarcode((code, prod, photo) => fillFromScan(m, state, "#itName", "#itBar", code, prod, photo));
 
     m.querySelector("#itSave").onclick = async (b) => {
@@ -2069,6 +2116,7 @@ function itemModal(it, prefill = {}) {
         name: m.querySelector("#itName").value.trim(), qty: toNum(m.querySelector("#itQty").value) || 1, unit: m.querySelector("#itUnit").value,
         price: toNum(m.querySelector("#itPrice").value), store: m.querySelector("#itStore").value.trim(), barcode: m.querySelector("#itBar").value.trim(),
         notes: m.querySelector("#itNotes").value.trim(), photo: state.photo, imageUrl: state.imageUrl,
+        countries: state.countries, priceCountry: state.countries.includes(it?.priceCountry || S.country) ? (it?.priceCountry || S.country) : state.countries[0],
       };
       if (!d.name) { toast("Informe o nome do produto."); return; }
       b.target.disabled = true;
@@ -2101,13 +2149,14 @@ $("btnCompare").onclick = async () => {
     if (!prevP || (p.date?.seconds || 0) > (prevP.date?.seconds || 0)) k.stores[p.store || "-"] = p;
   }
   const stores = [...new Set(all.map((p) => p.store || "-"))].sort();
+  const storeCty = {}; all.forEach((p) => { storeCty[p.store || "-"] = p.country || "BR"; });
   const render = (filter) => {
     const rows = Object.values(byKey).filter((r) => normKey(r.name).includes(normKey(filter))).sort((a, b) => a.name.localeCompare(b.name));
     if (!rows.length) return `<div class="empty">${all.length ? "Nada encontrado." : "Ainda não há preços registrados. Eles são guardados quando você marca um item com preço como comprado."}</div>`;
-    return `<div style="overflow-x:auto"><table class="cmp"><tr><th>Produto</th>${stores.map((s) => `<th>${esc(s)}</th>`).join("")}</tr>${rows.map((r) => {
+    return `<div style="overflow-x:auto"><table class="cmp"><tr><th>Produto</th>${stores.map((s) => `<th>${esc(s)} ${FLAG[storeCty[s]] || ""}</th>`).join("")}</tr>${rows.map((r) => {
       const vals = stores.map((s) => r.stores[s]?.price).filter((x) => x != null);
       const min = Math.min(...vals);
-      return `<tr><td>${esc(r.name)}</td>${stores.map((s) => { const p = r.stores[s]; return `<td class="price ${p && vals.length > 1 && p.price === min ? "best" : ""}">${p ? money(p.price) : "–"}</td>`; }).join("")}</tr>`;
+      return `<tr><td>${esc(r.name)}</td>${stores.map((s) => { const p = r.stores[s]; return `<td class="price ${p && vals.length > 1 && p.price === min ? "best" : ""}">${p ? moneyC(p.price, p.country || "BR") : "–"}</td>`; }).join("")}</tr>`;
     }).join("")}</table></div><p class="muted small">Último preço pago em cada loja. Em verde, o mais barato.</p>`;
   };
   openModal(`<h3>Comparar preços · ${esc(g.name)}</h3>
@@ -2320,10 +2369,10 @@ async function receiptReview(r) {
     ${already ? `<div class="banner" style="margin:0 0 10px">⚠️ Este cupom já foi importado antes. Salvar de novo vai somar outra vez no estoque.</div>` : ""}
     <div class="grid2">
       <div><label class="f">Loja</label><input type="text" id="rvStore" value="${esc(storeName)}" placeholder="Ex.: Comper"></div>
-      <div><label class="f">Compra</label><div style="padding:10px 2px"><b>${esc(dt) || "—"}</b> · ${money(r.total || sumAll)}</div></div>
+      <div><label class="f">Compra</label><div style="padding:10px 2px"><b>${esc(dt) || "—"}</b> · ${moneyC(r.total || sumAll, S.country)}</div></div>
     </div>
     ${r.fonte === "sefaz" && r.loja ? `<div class="muted small" style="margin-top:2px">${esc(r.loja)}${r.cnpj ? " · CNPJ " + esc(r.cnpj) : ""}</div>` : ""}
-    <div class="muted small" style="margin:10px 0 6px">${rows.length} itens · ${inList} estavam na sua lista${r.desconto ? ` · desconto de ${money(r.desconto)} no total` : ""}${r.fonte === "foto" ? " · lido pela foto: confira os valores" : ""}</div>
+    <div class="muted small" style="margin:10px 0 6px">${rows.length} itens · ${inList} estavam na sua lista${r.desconto ? ` · desconto de ${moneyC(r.desconto, S.country)} no total` : ""}${r.fonte === "foto" ? " · lido pela foto: confira os valores" : ""}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
       <button class="btn small" id="rvAllStock">📦 Todos no estoque</button><button class="btn small ghost" id="rvNoStock">Nenhum no estoque</button></div>
     <div id="rvRows" style="display:grid;gap:8px"></div>
@@ -2334,10 +2383,10 @@ async function receiptReview(r) {
         <div class="row" style="gap:10px;align-items:flex-start">
           <input type="checkbox" data-on="${i}" ${x.on ? "checked" : ""} style="width:22px;height:22px;margin-top:2px;flex:none">
           <div class="grow" style="min-width:0">
-            <div class="row" style="gap:8px"><span class="grow small muted ellipsis">${esc(x.desc)}</span><b style="white-space:nowrap">${money(x.total)}</b></div>
+            <div class="row" style="gap:8px"><span class="grow small muted ellipsis">${esc(x.desc)}</span><b style="white-space:nowrap">${moneyC(x.total, S.country)}</b></div>
             <input type="text" data-name="${i}" value="${esc(x.name)}" style="margin:6px 0;padding:7px 10px;font-weight:650" ${x.on ? "" : "disabled"}>
             <div class="row small" style="gap:6px;flex-wrap:wrap">
-              <span class="muted">${numStr(x.qty)} ${esc(x.unit)} × ${money(x.price)}</span>
+              <span class="muted">${numStr(x.qty)} ${esc(x.unit)} × ${moneyC(x.price, S.country)}</span>
               ${x.code ? (validGtin(x.code) ? `<span class="pill" title="Código de barras: fica guardado no produto">▥ ${esc(x.code)}</span>` : `<span class="pill" title="Código interno da loja: o app usa para reconhecer o item nas próximas compras nesta loja" style="opacity:.75">cód. loja ${esc(x.code)}</span>`) : ""}
               ${x.item ? `<span class="pill ok">🛒 ${x.item.done ? "já marcado na lista" : "na lista"}</span>` : ""}${x.item?.done && x.item?.stocked ? `<span class="pill">📦 já somado no estoque</span>` : ""}${x.stock ? `<span class="pill brand">📦 estoque: ${numStr(x.stock.qty)} ${esc(x.stock.unit || "un")}</span>` : ""}
             </div>
@@ -2383,14 +2432,14 @@ async function receiptReview(r) {
           }
           if (x.toList) {
             if (x.item) {
-              await updateDoc(doc(db, "groups", listId, "items", x.item.id), { done: true, ...(x.item.done ? {} : { doneAt: serverTimestamp(), doneByName: S.myName }), price: x.price, store, qty: x.qty, unit: x.unit, stocked: stocked || !!x.item.stocked, receiptKey: r.chave || "cupom", ...(x.item.barcode || !barcode ? {} : { barcode }) });
+              await updateDoc(doc(db, "groups", listId, "items", x.item.id), { done: true, ...(x.item.done ? {} : { doneAt: serverTimestamp(), doneByName: S.myName }), price: x.price, store, qty: x.qty, unit: x.unit, priceCountry: S.country, countries: arrayUnion(S.country), stocked: stocked || !!x.item.stocked, receiptKey: r.chave || "cupom", ...(x.item.barcode || !barcode ? {} : { barcode }) });
             } else {
-              await addDoc(collection(db, "groups", listId, "items"), { name, qty: x.qty, unit: x.unit, price: x.price, store, barcode, photo: "", imageUrl: "", notes: "", done: true, doneAt: serverTimestamp(), doneByName: S.myName, stocked, fromReceipt: true, receiptKey: r.chave || "cupom", createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
+              await addDoc(collection(db, "groups", listId, "items"), { name, qty: x.qty, unit: x.unit, price: x.price, store, barcode, photo: "", imageUrl: "", notes: "", done: true, doneAt: serverTimestamp(), doneByName: S.myName, stocked, fromReceipt: true, countries: [S.country], priceCountry: S.country, receiptKey: r.chave || "cupom", createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp() });
             }
             marked++;
           }
           await addDoc(collection(db, "groups", listId, "prices"), {
-            key: priceKey({ barcode, name }), name, barcode, price: x.price, unit: x.unit, store, date: serverTimestamp(), byName: S.myName,
+            key: priceKey({ barcode, name }), name, barcode, price: x.price, unit: x.unit, store, date: serverTimestamp(), byName: S.myName, country: S.country,
             rkey: normKey(x.desc), rname: x.desc, rcode: x.code || "", cnpj: r.cnpj || "", receiptKey: r.chave || "", purchaseDate: r.data || "",
           });
           if (barcode) catalogSave({ name, barcode, unit: x.unit });
@@ -2459,9 +2508,12 @@ async function resolveStockFor(it) {
 async function addPurchaseToStock(it, reason = "compra") {
   const r = await resolveStockFor(it);
   if (r.cancel) return false;
-  const qty = Number(it.qty) || 1;
-  if (r.st) await adjustStock(r.st, qty, reason, true);
-  else await createStock({ name: it.name, barcode: it.barcode || "", photo: it.photo || "", imageUrl: it.imageUrl || "", qty, unit: it.unit || "un", minQty: 0, location: "Despensa", expiry: "", notes: "" }, reason);
+  const qty = Number(it.qty) || 1, c = it.priceCountry || S.country;
+  if (r.st) {
+    await adjustStock(r.st, qty, reason, true);
+    if (!ctyOf(r.st).includes(c) || !Array.isArray(r.st.countries)) updateDoc(doc(db, "groups", S.currentList, "stock", r.st.id), { countries: [...new Set([...ctyOf(r.st), c])] }).catch(() => {});
+  }
+  else await createStock({ name: it.name, barcode: it.barcode || "", photo: it.photo || "", imageUrl: it.imageUrl || "", qty, unit: it.unit || "un", minQty: 0, location: "Despensa", expiry: "", notes: "", countries: [...new Set([...ctyOf(it), c])] }, reason);
   return r.st ? "somado" : "novo";
 }
 const isLow = (s) => (Number(s.qty) || 0) <= 0 || (Number(s.minQty) > 0 && Number(s.qty) <= Number(s.minQty));
@@ -2477,6 +2529,7 @@ const isExpiring = (s) => { const e = expiryInfo(s); return e && e.days <= 15; }
 
 async function createStock(d, reason = "cadastro") {
   catalogSave(d);
+  if (!Array.isArray(d.countries) || !d.countries.length) d.countries = [S.country];
   const ref = await addDoc(collection(db, "groups", S.currentList, "stock"), { ...d, key: priceKey(d), updatedAt: serverTimestamp(), updatedByName: S.myName, createdAt: serverTimestamp() });
   await addDoc(collection(db, "groups", S.currentList, "moves"), { stockId: ref.id, name: d.name, delta: Number(d.qty) || 0, qtyAfter: Number(d.qty) || 0, unit: d.unit, reason, byName: S.myName, date: serverTimestamp() });
   logAction("estoque_cadastro", d.name);
@@ -2501,7 +2554,7 @@ async function autoToShopping(st, after) {
   const need = Math.max(1, (Number(st.minQty) || 0) * 2 - after) || 1;
   await addDoc(collection(db, "groups", S.currentList, "items"), {
     name: st.name, qty: need, unit: st.unit || "un", price: last?.price || 0, store: last?.store || "", barcode: st.barcode || "",
-    photo: st.photo || "", imageUrl: st.imageUrl || "", notes: "", auto: true, done: false, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
+    photo: st.photo || "", imageUrl: st.imageUrl || "", notes: "", auto: true, done: false, countries: ctyOf(st), priceCountry: S.country, createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
   });
   toast(`🛒 ${st.name} está acabando — adicionado à lista de compras`, 3800);
 }
@@ -2521,7 +2574,7 @@ function renderEstoque() {
   $("stockFilters").innerHTML = filters.map(([k, l]) => `<button class="chip ${S.stockFilter === k ? "on" : ""}" data-f="${esc(k)}">${esc(l)}</button>`).join("");
   $("stockFilters").querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { S.stockFilter = b.dataset.f; renderEstoque(); });
   const q = normKey($("stockSearch").value);
-  let arr = S.stock.filter((s) => !q || normKey(s.name).includes(q) || (s.barcode || "").includes(q));
+  let arr = S.stock.filter((s) => ctyOk(s) && (!q || normKey(s.name).includes(q) || (s.barcode || "").includes(q)));
   if (S.stockFilter === "low") arr = arr.filter(isLow);
   else if (S.stockFilter === "exp") arr = arr.filter(isExpiring);
   else if (S.stockFilter.startsWith("loc:")) arr = arr.filter((s) => s.location === S.stockFilter.slice(4));
@@ -2535,7 +2588,7 @@ function renderEstoque() {
     const img = s.photo || s.imageUrl, ex = expiryInfo(s), low = isLow(s);
     return `<div class="item" data-st="${s.id}">
       ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<div class="thumb">📦</div>`}
-      <div class="grow"><div class="name ellipsis">${esc(s.name)}</div>
+      <div class="grow"><div class="name ellipsis">${esc(s.name)}${flagsOf(s)}</div>
         <div class="small muted ellipsis">${esc(s.location || "Sem local")}${low ? ` · <span class="pill warn">${Number(s.qty) <= 0 ? "acabou" : "acabando"}</span>` : ""}${ex ? ` · <span class="pill ${ex.cls}">${ex.txt}</span>` : ""}</div></div>
       ${S.stockEdit && editable ? `<div class="stepper">
         <button data-dec="${s.id}" ${Number(s.qty) > 0 ? "" : "disabled"} aria-label="Dar baixa">−</button>
@@ -2572,7 +2625,7 @@ function stockModal(st, prefill = {}) {
   const g = groupById(S.currentList); if (!g) return;
   const editable = canEdit(g), dis = editable ? "" : "disabled";
   const v = st || { name: "", qty: 1, unit: "un", minQty: 1, location: "Despensa", expiry: "", barcode: "", photo: "", imageUrl: "", notes: "", ...prefill };
-  const state = { photo: v.photo || "", imageUrl: v.imageUrl || "" };
+  const state = { photo: v.photo || "", imageUrl: v.imageUrl || "", countries: st ? ctyOf(st) : (prefill.countries || [S.country]) };
   const locs = [...new Set([...LOCATIONS, ...S.stock.map((s) => s.location).filter(Boolean)])];
   openModal(`
     <h3>${st ? (editable ? "Item do estoque" : "Item") : "Cadastrar no estoque"}</h3>
@@ -2588,6 +2641,7 @@ function stockModal(st, prefill = {}) {
     <label class="f">Código de barras</label>
     <div class="row"><input type="text" inputmode="numeric" id="sBar" value="${esc(v.barcode || "")}" ${dis}>${editable ? `<button class="btn small" id="sScan" type="button">Ler</button>` : ""}</div>
     ${photoFieldHtml(v, editable)}
+    ${ctyPickerHtml(st ? ctyOf(st) : (prefill.countries || [S.country]), dis)}
     <label class="f">Observação</label><textarea id="sNotes" rows="2" ${dis}>${esc(v.notes || "")}</textarea>
     ${st ? `<p class="muted small">Última alteração: ${esc(st.updatedByName || "—")} · ${fmtDT(tsDate(st.updatedAt))}</p>
       <div class="row" style="gap:8px;flex-wrap:wrap">${editable ? `<button class="btn small" id="sToList">🛒 Pôr na lista de compras</button>` : ""}</div>
@@ -2604,6 +2658,7 @@ function stockModal(st, prefill = {}) {
     }).catch(() => { m.querySelector("#sMoves").textContent = "Não foi possível carregar."; });
     if (!editable) return;
     bindPhoto(m, v, state);
+    bindCtyPicker(m, state);
     m.querySelector("#sScan").onclick = () => scanBarcode((code, prod, photo) => fillFromScan(m, state, "#sName", "#sBar", code, prod, photo));
 
     if (st) m.querySelector("#sToList").onclick = async () => {
@@ -2616,6 +2671,7 @@ function stockModal(st, prefill = {}) {
         name: m.querySelector("#sName").value.trim(), qty: toNum(m.querySelector("#sQty").value), unit: m.querySelector("#sUnit").value,
         minQty: toNum(m.querySelector("#sMin").value), location: m.querySelector("#sLoc").value.trim(), expiry: m.querySelector("#sExp").value,
         barcode: m.querySelector("#sBar").value.trim(), notes: m.querySelector("#sNotes").value.trim(), photo: state.photo, imageUrl: state.imageUrl,
+        countries: state.countries,
       };
       if (!d.name) { toast("Informe o nome do produto."); return; }
       b.target.disabled = true;
@@ -3458,7 +3514,33 @@ const headEl = document.querySelector("header.top");
 const setHeadH = () => document.documentElement.style.setProperty("--headH", headEl.offsetHeight + "px");
 if (window.ResizeObserver) new ResizeObserver(setHeadH).observe(headEl);
 window.addEventListener("resize", setHeadH); setHeadH();
-function renderAll() { renderAgenda(); renderCompras(); renderEstoque(); renderFamilia(); updateNotifBtn(); }
+// ---------- País atual e filtro por país ----------
+function renderCountryUI() {
+  $("btnCountry").textContent = FLAG[S.country];
+  $("btnCountry").title = `Comprando em: ${CTY_NAME[S.country]} (${CUR[S.country]})`;
+  const anyUS = S.country === "US" || S.countryFilter !== "all" || [...S.items, ...S.stock].some((x) => ctyOf(x).includes("US"))
+    || Object.values(S.events || {}).flat().some((x) => ctyOf(x).includes("US")) || Object.values(S.recur || {}).flat().some((x) => ctyOf(x).includes("US"));
+  document.querySelectorAll("[data-ctybar]").forEach((bar) => {
+    bar.classList.toggle("hidden", !anyUS);
+    bar.innerHTML = `<span class="lbl">Mostrar:</span>` + [["all", "🌎 Todos"], ["BR", "🇧🇷 Brasil"], ["US", "🇺🇸 EUA"]].map(([k, l]) => `<button class="chip ${S.countryFilter === k ? "on" : ""}" data-ctyf="${k}">${l}</button>`).join("");
+    bar.querySelectorAll("[data-ctyf]").forEach((b) => b.onclick = () => { S.countryFilter = b.dataset.ctyf; localStorage.setItem("af_ctyFilter", S.countryFilter); renderAll(); });
+  });
+}
+$("btnCountry").onclick = () => {
+  openModal(`<h3>Onde você está comprando?</h3>
+    <p class="muted small" style="margin:0 0 12px">Produtos, compras, preços e compromissos novos recebem a bandeira do país escolhido, e os preços ficam na moeda dele.</p>
+    <div style="display:grid;gap:10px">${["BR", "US"].map((c) => `<button class="btn block ${S.country === c ? "primary" : ""}" data-setc="${c}" style="justify-content:flex-start;font-size:16px">${FLAG[c]} ${CTY_NAME[c]} <span class="grow"></span><span class="small">${moneyC(0, c).replace(/[0,.]+$/, "").trim() || CUR[c]}</span></button>`).join("")}</div>
+    <p class="muted small" style="margin-top:12px">Para ver só os itens de um país, use o "Mostrar: 🌎 Todos / 🇧🇷 / 🇺🇸" no alto de Agenda, Compras e Estoque.</p>
+    <div class="actions"><button class="btn ghost" id="ctyC">Fechar</button></div>`, (m, close) => {
+    m.querySelector("#ctyC").onclick = close;
+    m.querySelectorAll("[data-setc]").forEach((b) => b.onclick = () => {
+      S.country = b.dataset.setc; localStorage.setItem("af_country", S.country);
+      close(); renderAll(); toast(`${FLAG[S.country]} Comprando em ${CTY_NAME[S.country]}: novos preços em ${CUR[S.country] === "USD" ? "US$" : "R$"}.`, 3500);
+    });
+  });
+};
+function renderAll() {
+  renderCountryUI(); renderAgenda(); renderCompras(); renderEstoque(); renderFamilia(); updateNotifBtn(); }
 </script>
 </body>
 </html>
