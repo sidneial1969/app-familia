@@ -341,7 +341,7 @@
       <div class="head-chips hidden" id="stockChips" data-for="estoque"></div>
       <div class="head-spacer hidden" id="headSpacer"></div>
       <div class="top-btns"><button class="round-btn hidden" id="btnNotif" title="Ativar lembretes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
-      <a class="round-btn" id="btnHelp" href="tutorial.html" title="Como usar o app (tutorial)" style="text-decoration:none;font-weight:800;font-size:17px;color:inherit">?</a>
+      <a class="round-btn" id="btnHelp" data-tut href="tutorial.html" title="Como usar o app (tutorial)" style="text-decoration:none;font-weight:800;font-size:17px;color:inherit">?</a>
       <button class="round-btn" id="btnCountry" title="País" style="font-size:20px"></button>
       <button class="round-btn" id="btnTheme" title="Tema"></button></div>
     </div>
@@ -442,8 +442,11 @@
           <button class="btn small" id="btnLogout">Sair</button></div>
         <label class="f" style="margin-top:16px">Aparência</label>
         <div class="seg" id="themeSeg"></div>
+        <label class="f" style="margin-top:12px" data-notr>🌐 Idioma / Language</label>
+        <div class="seg" id="langSeg" data-notr>
+          <button data-lang="auto">Auto</button><button data-lang="pt">🇧🇷 Português</button><button data-lang="en">🇺🇸 English</button></div>
       </div>
-      <a class="card" href="tutorial.html" style="display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit">
+      <a class="card" href="tutorial.html" data-tut style="display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit">
         <div style="font-size:30px">📖</div>
         <div class="grow"><b>Como usar o App Família</b><div class="muted small">Tutorial com as telas: Agenda, Compras, Estoque, Família e iPhone.</div></div>
         <span class="btn small primary">Abrir</span></a>
@@ -499,6 +502,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
+import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1170";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
@@ -509,14 +513,51 @@ import {
   collection, collectionGroup, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, getDocs,
   getCountFromServer, serverTimestamp, Timestamp, arrayUnion, arrayRemove, deleteField, increment, writeBatch
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+// ---------- Idioma (pt / en) ----------
+const LANG = (() => { const v = localStorage.getItem("af_lang"); return v === "pt" || v === "en" ? v : ((navigator.language || "pt").toLowerCase().startsWith("pt") ? "pt" : "en"); })();
+const LOC = LANG === "en" ? "en-US" : "pt-BR";
+const rxEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const EN_LONG_RX = new RegExp(Object.keys(EN).filter((k) => k.length >= 10).sort((a, b) => b.length - a.length).map(rxEsc).join("|"), "g");
+function tr(t) {
+  if (LANG !== "en" || !t) return t;
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(t), core = m[2];
+  if (!core || !/[A-Za-zÀ-ú]/.test(core)) return t;
+  let out = EN[core];
+  if (out == null) for (const [rx, rp] of EN_RX) if (rx.test(core)) { out = core.replace(rx, rp); break; }
+  if (out == null) { const r = core.replace(EN_LONG_RX, (k) => EN[k]); if (r !== core) out = r; }
+  return out == null ? t : m[1] + out + m[3];
+}
+const NO_TR = "script,style,textarea,.name,.t,[data-notr]";
+function trAttrs(el) { for (const a of ["placeholder", "title", "aria-label"]) { const v = el.getAttribute?.(a); if (v) { const n = tr(v); if (n !== v) el.setAttribute(a, n); } } }
+function trTree(root) {
+  if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(NO_TR)) { const n = tr(root.data); if (n !== root.data) root.data = n; } return; }
+  if (root.nodeType !== 1) return;
+  trAttrs(root); root.querySelectorAll("[placeholder],[title],[aria-label]").forEach(trAttrs);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest(NO_TR)) continue; const v = tr(n.data); if (v !== n.data) n.data = v; }
+}
+if (LANG === "en") {
+  document.documentElement.lang = "en";
+  trTree(document.body);
+  new MutationObserver((ms) => { for (const m of ms) {
+    if (m.type === "characterData") trTree(m.target);
+    else if (m.type === "attributes") trAttrs(m.target);
+    else m.addedNodes.forEach(trTree);
+  } }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
+}
 
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.16.0";
-const APP_BUILD = "04/12/2026 21:07";
+const APP_VERSION = "1.17.0";
+const APP_BUILD = "04/12/2026 21:16";
 const CHANGELOG = [
-  { v: "1.16.0", d: APP_BUILD, items: [
+  { v: "1.17.0", d: APP_BUILD, items: [
+    "Idioma: inglês ou português, escolha em Família → Aparência (automático pelo aparelho)",
+    "Datas, números e dias da semana no formato do idioma escolhido",
+    "Tutorial em inglês e em português",
+  ] },
+  { v: "1.16.0", d: "04/12/2026 21:07", items: [
     "Brasil 🇧🇷 e Estados Unidos 🇺🇸: botão da bandeira no alto escolhe onde você está comprando",
     "Cada produto, item da lista e compromisso mostra a bandeira do país (as duas, se for dos dois)",
     "Preços em R$ ou US$ conforme o país; totais da lista separados por moeda",
@@ -680,7 +721,7 @@ const appCheckReady = (location.protocol === "https:" ? import("https://www.gsta
   ac.initializeAppCheck(fbApp, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
 }) : Promise.resolve()).catch((e) => console.warn("App Check", e));
 const auth = getAuth(fbApp);
-auth.languageCode = "pt-BR";
+auth.languageCode = LANG === "en" ? "en" : "pt-BR";
 let db;
 try { db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch (e) { db = initializeFirestore(fbApp, {}); }
@@ -740,9 +781,9 @@ const normKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]
 const priceKey = (it) => it.barcode ? "cb:" + it.barcode : "n:" + normKey(it.name);
 const keysOf = (it) => [it.barcode ? "cb:" + it.barcode : null, it.name ? "n:" + normKey(it.name) : null].filter(Boolean);
 const toNum = (v) => { if (v === "" || v == null) return 0; const s = String(v).trim(); return Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s) || 0; };
-const numStr = (v) => (v || v === 0) ? String(Math.round(Number(v) * 1000) / 1000).replace(".", ",") : "";
+const numStr = (v) => (v || v === 0) ? String(Math.round(Number(v) * 1000) / 1000).replace(".", LANG === "en" ? "." : ",") : "";
 const tsDate = (t) => t?.toDate ? t.toDate() : (t?.seconds ? new Date(t.seconds * 1000) : null);
-const fmtDT = (d) => d ? d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
+const fmtDT = (d) => d ? d.toLocaleDateString(LOC) + " " + d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : "—";
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 function ago(d) {
   if (!d) return "nunca";
@@ -751,7 +792,7 @@ function ago(d) {
   if (s < 3600) return `há ${Math.floor(s / 60)} min`;
   if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
   if (s < 86400 * 30) return `há ${Math.floor(s / 86400)} dia(s)`;
-  return d.toLocaleDateString("pt-BR");
+  return d.toLocaleDateString(LOC);
 }
 function deviceName() {
   const ua = navigator.userAgent;
@@ -982,7 +1023,7 @@ onAuthStateChanged(auth, async (user) => {
   $("meName").textContent = S.myName; $("meEmail").textContent = user.email || "";
   $("meAvatar").innerHTML = user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : esc(initials(S.myName));
   $("meAvatar2").innerHTML = $("meAvatar").innerHTML;
-  const tl = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const tl = new Date().toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
   $("todayLbl").textContent = tl.charAt(0).toUpperCase() + tl.slice(1);
 
   // Perfil de uso
@@ -1173,7 +1214,7 @@ function occurrences(e, from, to) {
   }
   return out;
 }
-const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const WEEKDAYS = LANG === "en" ? WEEKDAYS_EN : ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 function repeatText(e) {
   if (!isRec(e)) return "";
   const d = parseYmd(e.date), iv = Math.max(1, Number(e.interval) || 1);
@@ -1181,10 +1222,10 @@ function repeatText(e) {
     daily: iv > 1 ? `A cada ${iv} dias` : "Todo dia",
     weekly: iv > 1 ? `A cada ${iv} semanas (${WEEKDAYS[d.getDay()]})` : `Toda ${WEEKDAYS[d.getDay()]}`,
     monthly: iv > 1 ? `A cada ${iv} meses, no dia ${d.getDate()}` : `Todo mês, no dia ${d.getDate()}`,
-    yearly: iv > 1 ? `A cada ${iv} anos, em ${d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}` : `Todo ano, em ${d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}`,
+    yearly: iv > 1 ? `A cada ${iv} anos, em ${d.toLocaleDateString(LOC, { day: "numeric", month: "long" })}` : `Todo ano, em ${d.toLocaleDateString(LOC, { day: "numeric", month: "long" })}`,
   }[e.repeat];
-  const end = e.endType === "count" && e.count ? ` · ${e.count} vezes (até ${parseYmd(lastOcc(e)).toLocaleDateString("pt-BR")})`
-    : e.endType === "until" && e.until ? ` · até ${parseYmd(e.until).toLocaleDateString("pt-BR")}` : "";
+  const end = e.endType === "count" && e.count ? ` · ${e.count} vezes (até ${parseYmd(lastOcc(e)).toLocaleDateString(LOC)})`
+    : e.endType === "until" && e.until ? ` · até ${parseYmd(e.until).toLocaleDateString(LOC)}` : "";
   return base + end;
 }
 const evSort = (a, b) => (a.date + (a.allDay ? "00" : a.start || "")).localeCompare(b.date + (b.allDay ? "00" : b.start || ""));
@@ -1257,11 +1298,11 @@ function postponeModal(key) {
   const from = base < new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? today : base; // atrasado: conta a partir de hoje
   const opts = [];
   if (!ev.allDay && ev.start && shiftTime(ev.end || ev.start, 60)) opts.push(["h1", `⏱️ 1 hora mais tarde (${shiftTime(ev.start, 60)})`]);
-  opts.push(["d1", `📅 Amanhã (${addDays(from, 1).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
-  opts.push(["d2", `📅 Depois de amanhã (${addDays(from, 2).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
-  opts.push(["w1", `🗓️ Daqui a 1 semana (${addDays(from, 7).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
+  opts.push(["d1", `📅 Amanhã (${addDays(from, 1).toLocaleDateString(LOC, { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
+  opts.push(["d2", `📅 Depois de amanhã (${addDays(from, 2).toLocaleDateString(LOC, { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
+  opts.push(["w1", `🗓️ Daqui a 1 semana (${addDays(from, 7).toLocaleDateString(LOC, { weekday: "short", day: "2-digit", month: "2-digit" })})`]);
   openModal(`<h3>Adiar "${esc(ev.title)}"</h3>
-    ${isRec(ev) ? `<p class="muted small" style="margin:0">Compromisso que se repete: só o dia ${base.toLocaleDateString("pt-BR")} será adiado. As outras repetições continuam iguais.</p>` : ""}
+    ${isRec(ev) ? `<p class="muted small" style="margin:0">Compromisso que se repete: só o dia ${base.toLocaleDateString(LOC)} será adiado. As outras repetições continuam iguais.</p>` : ""}
     <div style="display:grid;gap:8px;margin-top:14px">${opts.map(([k, l]) => `<button class="btn block" data-p="${k}" style="justify-content:flex-start">${l}</button>`).join("")}</div>
     <label class="f">Ou escolha a data${ev.allDay ? "" : " e a hora"}</label>
     <div class="row" style="gap:8px"><input type="date" id="ppDate" value="${ymd(addDays(from, 1))}" class="grow">${ev.allDay ? "" : `<input type="time" id="ppTime" value="${esc(ev.start || "09:00")}" style="width:auto">`}</div>
@@ -1288,7 +1329,7 @@ function postponeModal(key) {
         logAction("evento_adiado", `${ev.title} → ${date}`);
         scheduleFeed(cid);
         close();
-        toast(`⏰ Adiado para ${parseYmd(date).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}${!ev.allDay && upd.start ? " às " + upd.start : ""}`, 4000);
+        toast(`⏰ Adiado para ${parseYmd(date).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })}${!ev.allDay && upd.start ? " às " + upd.start : ""}`, 4000);
       } catch (e) { toast(errMsg(e)); }
     };
     m.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => {
@@ -1306,10 +1347,10 @@ function evCard(e, withDate = false) {
     return `<div class="ev done" data-ev="${e.calId}/${e.id}/${e._to}" data-src="${withDate ? "up" : "m"}" style="opacity:.85">
       <div class="time"><b style="font-size:13px">↪️</b><span>adiado</span></div><div class="bar" style="background:${ST_COLOR.post}"></div>
       <div class="grow"><div class="t">${esc(e.title)}${flagsOf(e)}</div>
-        <div class="muted small">${esc(e.calName)} · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado para ${to.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })}${!e.allDay && e.start ? " às " + esc(e.start) : ""}</span></div></div></div>`;
+        <div class="muted small">${esc(e.calName)} · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado para ${to.toLocaleDateString(LOC, { weekday: "short", day: "2-digit", month: "2-digit" })}${!e.allDay && e.start ? " às " + esc(e.start) : ""}</span></div></div></div>`;
   }
   const left = withDate
-    ? `<div class="date-box"><b>${d.getDate()}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div>`
+    ? `<div class="date-box"><b>${d.getDate()}</b><span>${d.toLocaleDateString(LOC, { month: "short" }).replace(".", "")}</span></div>`
     : `<div class="time">${e.allDay ? `<b style="font-size:13px">Dia</b><span>inteiro</span>` : `<b>${esc(e.start || "")}</b><span>${esc(e.end || "")}</span>`}</div>`;
   const when = withDate ? (e.allDay ? "Dia inteiro" : esc(e.start || "") + (e.end ? "–" + esc(e.end) : "")) + " · " : "";
   const done = isDone(e), key = `${e.calId}/${e.id}/${e.date}`;
@@ -1317,7 +1358,7 @@ function evCard(e, withDate = false) {
   const late = !done && isPast(e);
   const doneTxt = done ? ` · <span style="color:${ST_COLOR.done};font-weight:700">✅ cumprido${e.doneByName && !isRec(e) ? " por " + esc(e.doneByName) : ""}</span>`
     : late ? ` · <span style="color:${ST_COLOR.late};font-weight:700">⏳ não cumprido</span>`
-    : e.postponedFrom ? ` · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado (era ${parseYmd(e.postponedFrom).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })})</span>` : "";
+    : e.postponedFrom ? ` · <span style="color:${ST_COLOR.post};font-weight:700">⏰ adiado (era ${parseYmd(e.postponedFrom).toLocaleDateString(LOC, { day: "2-digit", month: "2-digit" })})</span>` : "";
   return `<div class="ev ${done ? "done" : ""}" data-ev="${key}" data-src="${withDate ? "up" : "m"}">
     ${left}<div class="bar" style="background:${esc(evColor(e))}"></div>
     <div class="grow"><div class="t">${esc(e.title)}${flagsOf(e)}</div>
@@ -1336,13 +1377,13 @@ function renderAgenda() {
     renderAgenda();
   });
   const m = S.month;
-  $("monthTitle").textContent = m.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }).replace(" de ", " ");
+  $("monthTitle").textContent = m.toLocaleDateString(LOC, { month: "long", year: "numeric" }).replace(" de ", " ").replace(/^./, (c) => c.toUpperCase());
   const [start] = monthRange();
   const byDay = {};
   const vis = visibleEvents();
   [...vis, ...ghostsFor(vis)].sort(evSort).forEach((e) => (byDay[e.date] ||= []).push(e));
   const today = ymd(new Date());
-  let html = ["D", "S", "T", "Q", "Q", "S", "S"].map((w) => `<div class="wd">${w}</div>`).join("");
+  let html = (LANG === "en" ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "S", "T", "Q", "Q", "S", "S"]).map((w) => `<div class="wd">${w}</div>`).join("");
   for (let i = 0; i < 42; i++) {
     const d = addDays(start, i); const k = ymd(d);
     if (i === 35 && d.getMonth() !== m.getMonth()) break; // esconde a 6ª semana se vazia
@@ -1355,8 +1396,8 @@ function renderAgenda() {
   $("monthGrid").querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { S.selDay = b.dataset.day; renderAgenda(); });
 
   const sel = parseYmd(S.selDay);
-  $("dayWeek").textContent = S.selDay === today ? "Hoje" : sel.toLocaleDateString("pt-BR", { weekday: "long" });
-  $("dayTitle").textContent = sel.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+  $("dayWeek").textContent = S.selDay === today ? "Hoje" : sel.toLocaleDateString(LOC, { weekday: "long" });
+  $("dayTitle").textContent = sel.toLocaleDateString(LOC, { day: "numeric", month: "long" });
   const list = byDay[S.selDay] || [];
   $("dayEvents").innerHTML = list.length ? list.map((e) => evCard(e)).join("") : `<div class="card empty"><div class="big">🗓️</div>Nada marcado neste dia.</div>`;
   const up = upcomingList().slice(0, 8);
@@ -1394,7 +1435,7 @@ function eventModal(ev, occDate = null) {
       <div><label class="f">Calendário</label><select id="evCal" ${ro || ev ? "disabled" : ""}>${calOpts}</select></div>
       <div><label class="f" id="evDateLbl">${isRec(v) ? "Começa em" : "Data"}</label><input type="date" id="evDate" value="${esc(v.date)}" ${dis}></div>
     </div>
-    ${ev && isRec(ev) ? `<div class="dica" style="margin-top:10px">🔁 Compromisso que se repete${occDate ? ` — você abriu o dia <b>${parseYmd(occDate).toLocaleDateString("pt-BR")}</b>` : ""}. Alterar aqui muda <b>todas</b> as repetições.</div>` : ""}
+    ${ev && isRec(ev) ? `<div class="dica" style="margin-top:10px">🔁 Compromisso que se repete${occDate ? ` — você abriu o dia <b>${parseYmd(occDate).toLocaleDateString(LOC)}</b>` : ""}. Alterar aqui muda <b>todas</b> as repetições.</div>` : ""}
     <label class="f">Repetir</label>
     <select id="evRep" ${dis}></select>
     <div id="evRepBox" class="hidden">
@@ -1440,7 +1481,7 @@ function eventModal(ev, occDate = null) {
     const refreshRep = () => {
       const dt = m.querySelector("#evDate").value || ymd(new Date()), d = parseYmd(dt), cur = repSel.value || v.repeat || "none";
       repSel.innerHTML = [["none", "Não repete"], ["daily", "Todo dia"], ["weekly", `Toda semana (${WEEKDAYS[d.getDay()]})`],
-        ["monthly", `Todo mês (dia ${d.getDate()})`], ["yearly", `Todo ano (${d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })})`]]
+        ["monthly", `Todo mês (dia ${d.getDate()})`], ["yearly", `Todo ano (${d.toLocaleDateString(LOC, { day: "numeric", month: "long" })})`]]
         .map(([k, l]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${l}</option>`).join("");
       const on = REPEATS.includes(repSel.value);
       m.querySelector("#evRepBox").classList.toggle("hidden", !on);
@@ -1504,7 +1545,7 @@ function eventModal(ev, occDate = null) {
       const day = occDate || ev.date;
       openModal(`<h3>Excluir compromisso que se repete</h3><p class="muted small" style="margin:0">"${esc(ev.title)}" · ${esc(repeatText(ev))}</p>
         <div style="display:grid;gap:10px;margin-top:16px">
-          <button class="btn block" data-x="one">Só o dia ${parseYmd(day).toLocaleDateString("pt-BR")}</button>
+          <button class="btn block" data-x="one">Só o dia ${parseYmd(day).toLocaleDateString(LOC)}</button>
           <button class="btn block" data-x="next">Deste dia em diante</button>
           <button class="btn danger block" data-x="all">Todas as repetições</button>
         </div><div class="actions"><button class="btn ghost" data-x="no">Cancelar</button></div>`, (m2, close2) => {
@@ -1827,7 +1868,7 @@ function itemRow(it, editable) {
   </div>`;
 }
 // ---------- Ordenação das listas ----------
-const coll = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+const coll = new Intl.Collator(LOC, { sensitivity: "base", numeric: true });
 const byName = (a, b) => coll.compare(a.name || "", b.name || "");
 const ts = (t) => t?.seconds || 0;
 const SHOP_SORTS = {
@@ -2104,7 +2145,7 @@ function itemModal(it, prefill = {}) {
       if (!hist.length) { m.querySelector("#itHist").textContent = "Ainda sem compras registradas. O preço é guardado quando você marca o item como comprado."; return; }
       const min = Math.min(...hist.map((h) => h.price));
       m.querySelector("#itHist").innerHTML = `<table class="cmp"><tr><th>Data</th><th>Loja</th><th>Preço</th></tr>${hist.slice(0, 12).map((h) =>
-        `<tr><td>${tsDate(h.date)?.toLocaleDateString("pt-BR") || "-"}</td><td>${esc(h.store || "-")}</td><td class="price ${h.price === min ? "best" : ""}">${moneyC(h.price, h.country || "BR")}</td></tr>`).join("")}</table>`;
+        `<tr><td>${tsDate(h.date)?.toLocaleDateString(LOC) || "-"}</td><td>${esc(h.store || "-")}</td><td class="price ${h.price === min ? "best" : ""}">${moneyC(h.price, h.country || "BR")}</td></tr>`).join("")}</table>`;
     }).catch(() => { m.querySelector("#itHist").textContent = "Não foi possível carregar o histórico."; });
     if (!editable) return;
     bindPhoto(m, v, state);
@@ -2362,7 +2403,7 @@ async function receiptReview(r) {
   await Promise.all(rows.filter((x) => !x.name && validGtin(x.code)).map(async (x) => { const c = await catalogGet(x.code).catch(() => null); if (c?.name) x.name = c.name; }));
   rows.forEach((x) => { if (!x.name) x.name = x.nice || rcPretty(x.desc); });
 
-  const dt = r.data ? parseYmd(r.data).toLocaleDateString("pt-BR") : "";
+  const dt = r.data ? parseYmd(r.data).toLocaleDateString(LOC) : "";
   const inList = rows.filter((x) => x.item).length;
   const sumAll = rows.reduce((a, x) => a + x.total, 0);
   openModal(`<h3>🧾 Conferir o cupom</h3>
@@ -2523,7 +2564,7 @@ function expiryInfo(s) {
   if (days < 0) return { cls: "danger", txt: "vencido", days };
   if (days === 0) return { cls: "danger", txt: "vence hoje", days };
   if (days <= 15) return { cls: "warn", txt: `vence em ${days} dia${days > 1 ? "s" : ""}`, days };
-  return { cls: "", txt: "val. " + parseYmd(s.expiry).toLocaleDateString("pt-BR"), days };
+  return { cls: "", txt: "val. " + parseYmd(s.expiry).toLocaleDateString(LOC), days };
 }
 const isExpiring = (s) => { const e = expiryInfo(s); return e && e.days <= 15; };
 
@@ -2992,7 +3033,7 @@ async function loadKnownUsers() {
 const knownUser = (em) => (KU.list || (A.loaded ? A.users : [])).find((u) => (u.email || "").toLowerCase() === em);
 function pendingRow(g, em, owner) {
   const sent = g.inviteSent?.[inviteKey(em)];
-  const since = sent ? ` desde ${new Date(sent).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : "";
+  const since = sent ? ` desde ${new Date(sent).toLocaleDateString(LOC, { day: "2-digit", month: "2-digit" })}` : "";
   const ku = S.isAdmin ? knownUser(em) : null;
   let sub = "";
   if (ku) sub = `Já usa o app (último acesso ${ago(tsDate(ku.lastSeen))}), mas <b>ainda não entrou neste grupo</b>.` +
@@ -3319,7 +3360,7 @@ function renderAdmin() {
   const active = (ms) => A.users.filter((u) => now - seen(u) <= ms).length;
   const todayStart = parseYmd(ymd(new Date())).getTime();
   const tile = (n, l, cls = "") => `<div class="stat ${cls}"><b>${n}</b><span>${l}</span></div>`;
-  $("admUpdated").textContent = "Atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  $("admUpdated").textContent = "Atualizado " + new Date().toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
   $("admStats1").innerHTML = tile(A.users.length, "Usuários", "brand") + tile(A.users.filter((u) => seen(u) >= todayStart).length, "Ativos hoje", "ok") + tile(active(7 * day), "Ativos 7 dias");
   $("admStats2").innerHTML = tile(A.groups.filter((g) => g.type === "calendar").length + " / " + A.counts.nEv, "Calendários / eventos") +
     tile(A.groups.filter((g) => g.type === "list").length + " / " + A.counts.nIt, "Listas / itens") + tile(A.counts.nSt, "Itens no estoque");
@@ -3328,7 +3369,7 @@ function renderAdmin() {
   const perDay = Object.fromEntries(days.map((d) => [d, new Set()]));
   A.logs.forEach((l) => { const d = tsDate(l.at); if (d) { const k = ymd(d); perDay[k]?.add(l.uid); } });
   const vals = days.map((d) => perDay[d].size), max = Math.max(1, ...vals);
-  $("admChart").innerHTML = days.map((d, i) => `<div class="col" title="${parseYmd(d).toLocaleDateString("pt-BR")}: ${vals[i]} pessoa(s)"><em>${vals[i] || ""}</em><i style="height:${vals[i] / max * 80}%"></i><span>${parseYmd(d).getDate()}</span></div>`).join("");
+  $("admChart").innerHTML = days.map((d, i) => `<div class="col" title="${parseYmd(d).toLocaleDateString(LOC)}: ${vals[i]} pessoa(s)"><em>${vals[i] || ""}</em><i style="height:${vals[i] / max * 80}%"></i><span>${parseYmd(d).getDate()}</span></div>`).join("");
   // Usuários
   const users = [...A.users].sort((a, b) => seen(b) - seen(a));
   $("admUserCount").textContent = users.length;
@@ -3343,7 +3384,7 @@ function renderAdmin() {
       <div class="grid2 small" style="margin-top:10px;row-gap:4px">
         <div><span class="muted">Último acesso</span><br><b>${ago(tsDate(u.lastSeen))}</b></div>
         <div><span class="muted">Aparelho</span><br><b>${esc(u.lastDevice || "—")}</b></div>
-        <div><span class="muted">Cadastro</span><br><b>${tsDate(u.createdAt)?.toLocaleDateString("pt-BR") || "—"}</b></div>
+        <div><span class="muted">Cadastro</span><br><b>${tsDate(u.createdAt)?.toLocaleDateString(LOC) || "—"}</b></div>
         <div><span class="muted">Acessos · ações (14d)</span><br><b>${u.accessCount || 0} · ${nActs}</b></div>
         <div><span class="muted">Grupos</span><br><b>${nGroups}</b></div>
         <div><span class="muted">Versão / login</span><br><b>${esc(u.appVersion || "—")} · ${esc((u.provider || "").replace(".com", ""))}</b></div>
@@ -3514,6 +3555,15 @@ const headEl = document.querySelector("header.top");
 const setHeadH = () => document.documentElement.style.setProperty("--headH", headEl.offsetHeight + "px");
 if (window.ResizeObserver) new ResizeObserver(setHeadH).observe(headEl);
 window.addEventListener("resize", setHeadH); setHeadH();
+// ---------- Seletor de idioma ----------
+{
+  const cur = localStorage.getItem("af_lang") || "auto";
+  document.querySelectorAll("#langSeg [data-lang]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.lang === cur);
+    b.onclick = () => { if (b.dataset.lang === cur) return; if (b.dataset.lang === "auto") localStorage.removeItem("af_lang"); else localStorage.setItem("af_lang", b.dataset.lang); location.reload(); };
+  });
+  if (LANG === "en") document.querySelectorAll("[data-tut]").forEach((a) => a.setAttribute("href", "tutorial-en.html"));
+}
 // ---------- País atual e filtro por país ----------
 function renderCountryUI() {
   $("btnCountry").textContent = FLAG[S.country];
