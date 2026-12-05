@@ -264,6 +264,7 @@ export const EN = {
   "Telegram: botões ✅ Cumprido, ⏰ +1 hora e 📅 Amanhã direto na mensagem; resumo do dia às 7h; comandos /hoje /amanha /lista /estoque": "Telegram: ✅ Done, ⏰ +1 hour and 📅 Tomorrow buttons right in the message; daily summary at 7 am; commands /hoje /amanha /lista /estoque",
   "Notificação no Android e no computador com botões Cumprido e Adiar; tocando, abre o dia do compromisso": "Notifications on Android and computer with Done and Postpone buttons; tapping opens the appointment's day",
   "Tutorial com busca: digite o que quer aprender e vá direto à parte certa": "Searchable tutorial: type what you want to learn and jump straight to it",
+  "Telegram /lista: um botão por item para marcar como comprado no mercado (tocar de novo desfaz)": "Telegram /lista: one button per item to mark it bought at the store (tap again to undo)",
   // ---- avisos ----
   "Avisos": "Alerts", "Lembretes da agenda mesmo com o app fechado.": "Calendar reminders even with the app closed.",
   "📱 Notificação neste aparelho": "📱 Notifications on this device", "✈️ Telegram": "✈️ Telegram", "Ativar": "Turn on", "Desligar": "Turn off", "Conectar": "Connect",
