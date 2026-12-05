@@ -267,6 +267,9 @@ export const EN = {
   "Telegram /lista: um botão por item para marcar como comprado no mercado (tocar de novo desfaz)": "Telegram /lista: one button per item to mark it bought at the store (tap again to undo)",
   "Resumo do dia no Telegram: escolha o horário (das 4h ao meio-dia) em Família → 🔔 Avisos": "Daily summary on Telegram: choose the time (4 am to noon) in Family → 🔔 Alerts",
   "Resumo do dia no Telegram às": "Daily summary on Telegram at", "☀️ Resumo do dia às": "☀️ Daily summary at",
+  "Telegram: /hoje, /amanha e o novo /proximos (7 dias) com um botão por compromisso: ✅ Cumprido (até para compromisso futuro), ↩️ Desfazer, ⏰ Adiar e ✏️ Editar": "Telegram: /hoje, /amanha and the new /proximos (7 days) with one button per appointment: ✅ Done (even for future appointments), ↩️ Undo, ⏰ Postpone and ✏️ Edit",
+  "Telegram: editar título, data, horário, local ou observação mandando o novo valor; o app atualiza na hora para todos": "Telegram: edit title, date, time, location or notes by sending the new value; the app updates right away for everyone",
+  "Telegram /lista: ordenar por A→Z, Z→A, loja ou recentes, e filtrar por país 🇧🇷/🇺🇸": "Telegram /lista: sort by A→Z, Z→A, store or recent, and filter by country 🇧🇷/🇺🇸",
   // ---- avisos ----
   "Avisos": "Alerts", "Lembretes da agenda mesmo com o app fechado.": "Calendar reminders even with the app closed.",
   "📱 Notificação neste aparelho": "📱 Notifications on this device", "✈️ Telegram": "✈️ Telegram", "Ativar": "Turn on", "Desligar": "Turn off", "Conectar": "Connect",

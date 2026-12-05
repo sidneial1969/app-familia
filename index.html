@@ -514,7 +514,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
-import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1181";
+import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1190";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
@@ -565,10 +565,15 @@ if (LANG === "en") {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.18.1";
-const APP_BUILD = "04/12/2026 22:16";
+const APP_VERSION = "1.19.0";
+const APP_BUILD = "04/12/2026 22:25";
 const CHANGELOG = [
-  { v: "1.18.1", d: APP_BUILD, items: [
+  { v: "1.19.0", d: APP_BUILD, items: [
+    "Telegram: /hoje, /amanha e o novo /proximos (7 dias) com um botão por compromisso: ✅ Cumprido (até para compromisso futuro), ↩️ Desfazer, ⏰ Adiar e ✏️ Editar",
+    "Telegram: editar título, data, horário, local ou observação mandando o novo valor; o app atualiza na hora para todos",
+    "Telegram /lista: ordenar por A→Z, Z→A, loja ou recentes, e filtrar por país 🇧🇷/🇺🇸",
+  ] },
+  { v: "1.18.1", d: "04/12/2026 22:16", items: [
     "Resumo do dia no Telegram: escolha o horário (das 4h ao meio-dia) em Família → 🔔 Avisos",
   ] },
   { v: "1.18.0", d: "04/12/2026 21:39", items: [

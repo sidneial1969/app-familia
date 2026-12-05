@@ -43,6 +43,7 @@ export default {
         await tg(env, "setMyCommands", { commands: [
           { command: "hoje", description: "Compromissos de hoje / Today's appointments" },
           { command: "amanha", description: "Compromissos de amanhã / Tomorrow" },
+          { command: "proximos", description: "Próximos 7 dias / Next 7 days" },
           { command: "lista", description: "Lista de compras / Shopping list" },
           { command: "estoque", description: "O que está acabando / Running low" },
         ] });
@@ -309,7 +310,7 @@ function buttons(u, r) {
   const row = [{ text: t.done, callback_data: "d|" + id }];
   if (r.s) row.push({ text: t.h1, callback_data: "h|" + id });
   row.push({ text: t.d1, callback_data: "t|" + id });
-  return { inline_keyboard: [row, [{ text: "📱 " + t.open, url: APP_URL }]] };
+  return { inline_keyboard: [row, [{ text: u.lang === "en" ? "✏️ Edit" : "✏️ Editar", callback_data: "x|" + id }, { text: "📱 " + t.open, url: APP_URL }]] };
 }
 
 // ====================================================================== Telegram
@@ -345,41 +346,166 @@ async function tgUpdate(env, upd) {
   const u = await userByChat(env, chat);
   if (!u) return tg(env, "sendMessage", { chat_id: chat, text: T[(msg.from?.language_code || "pt").startsWith("pt") ? "pt" : "en"].notLinked });
   const cmd = text.toLowerCase().split(/[\s@]/)[0];
+  if (!cmd.startsWith("/")) {
+    const pend = await env.AVISOS.get("edit:" + chat, "json");
+    if (pend) return applyEdit(env, u, pend, text);
+  } else await env.AVISOS.delete("edit:" + chat).catch(() => {});
   if (cmd === "/hoje" || cmd === "/today") return tgDay(env, u, 0);
   if (cmd === "/amanha" || cmd === "/amanhã" || cmd === "/tomorrow") return tgDay(env, u, 1);
+  if (cmd === "/proximos" || cmd === "/próximos" || cmd === "/next") return tgDay(env, u, 0, 7);
   if (cmd === "/lista" || cmd === "/list") return tgList(env, u);
   if (cmd === "/estoque" || cmd === "/pantry") return tgLow(env, u);
   return tg(env, "sendMessage", { chat_id: chat, text: L(u).unknown });
 }
-async function dayLines(env, uid, u, offset) {
-  let plan = await env.AVISOS.get("plan", "json");
-  if (!plan) plan = await buildPlan(env, null);
-  const tz = u.tz || DEF_TZ, day = localYmd(Date.now() + offset * 86400000, tz);
-  const list = plan.days.filter((x) => x.m.includes(uid) && x.d === day).sort((a, b) => (a.s || "00").localeCompare(b.s || "00"));
-  return { day, lines: list.map((x) => `${x.done ? "✅" : "•"} ${x.s ? "<b>" + x.s + "</b> " : ""}${esc(x.t)} <i>(${esc(x.cal)})</i>`) };
+// Compromissos das agendas da pessoa entre duas datas (consulta direta, sempre atualizada)
+async function eventsFor(env, uid, from, to) {
+  const cals = (await runQuery(env, "", { from: [{ collectionId: "groups" }], where: fOp("memberIds", "ARRAY_CONTAINS", uid) })).filter((g) => g.type === "calendar");
+  const out = [];
+  for (const g of cals) {
+    const evs = [
+      ...await runQuery(env, "groups/" + g.id, { from: [{ collectionId: "events" }], where: and(fOp("date", "GREATER_THAN_OR_EQUAL", from), fOp("date", "LESS_THAN_OR_EQUAL", to)) }),
+      ...await runQuery(env, "groups/" + g.id, { from: [{ collectionId: "events" }], where: fOp("repeat", "IN", REPEATS) }),
+    ];
+    const seen = new Set();
+    for (const e of evs) {
+      if (seen.has(e.id)) continue; seen.add(e.id);
+      const rec = isRec(e);
+      if (!rec && e.repeat && e.repeat !== "none") continue;
+      for (const day of rec ? occurrences(e, from, to) : [e.date]) {
+        out.push({ c: g.id, e: e.id, d: day, t: e.title || "", s: e.allDay ? "" : e.start || "", en: e.allDay ? "" : e.end || "", l: e.location || "", n: e.notes || "",
+          cal: g.name || "", rec, tz: e.tz || DEF_TZ, done: rec ? (e.doneDates || []).includes(day) : !!e.done, ro: g.roles?.[uid] === "viewer" });
+      }
+    }
+  }
+  return out.sort((a, b) => (a.d + (a.s || "00")).localeCompare(b.d + (b.s || "00")));
 }
-async function tgDay(env, u, offset) {
-  const t = L(u), { day, lines } = await dayLines(env, u.uid, u, offset);
-  const dTxt = parseU(day).toLocaleDateString(u.lang === "en" ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
-  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: t.dayHead(dTxt) + "\n" + (lines.join("\n") || t.noEvents) });
+const dLong = (u, day) => parseU(day).toLocaleDateString(u.lang === "en" ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+const dShort = (u, day) => parseU(day).toLocaleDateString(u.lang === "en" ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" });
+const evId = (x) => `${x.c}|${x.e}|${x.d.replace(/-/g, "")}`;
+async function tgDay(env, u, offset, span = 1) {
+  const t = L(u), tz = u.tz || DEF_TZ;
+  const from = localYmd(Date.now() + offset * 86400000, tz), to = ymdU(addDaysU(parseU(from), span - 1));
+  const list = (await eventsFor(env, u.uid, from, to)).slice(0, 40);
+  const head = span > 1 ? (u.lang === "en" ? "📅 <b>Next 7 days</b>" : "📅 <b>Próximos 7 dias</b>") : t.dayHead(dLong(u, from));
+  const hint = list.length ? (u.lang === "en" ? "\nTap an appointment to mark it done, postpone or edit." : "\nToque num compromisso para marcar cumprido, adiar ou editar.") : "\n" + t.noEvents;
+  const rows = list.map((x) => [{ text: `${x.done ? "✅" : "▫️"} ${span > 1 ? dShort(u, x.d) + " " : ""}${x.s ? x.s + " " : ""}${x.t}`.slice(0, 60), callback_data: "o|" + evId(x) }]);
+  rows.push([{ text: "📱 " + t.open, url: APP_URL }]);
+  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: head + hint, reply_markup: { inline_keyboard: rows } });
+}
+// Cartão de um compromisso com as ações
+async function evCardMsg(env, u, c, e, day) {
+  const ev = await getDoc(env, `groups/${c}/events/${e}`), g = await getDoc(env, "groups/" + c);
+  if (!ev || !g) return null;
+  const rec = isRec(ev), done = rec ? (ev.doneDates || []).includes(day) : !!ev.done, en = u.lang === "en", t = L(u);
+  const r = { c, e, d: day, t: ev.title || "", s: ev.allDay ? "" : ev.start || "", en: ev.allDay ? "" : ev.end || "", l: ev.location || "", cal: g.name || "", tz: ev.tz || DEF_TZ };
+  let text = (done ? "✅ " : "📌 ") + `<b>${esc(r.t)}</b>\n🗓️ ${esc(whenText(u, r))} · ${esc(r.cal)}${r.l ? "\n📍 " + esc(r.l) : ""}${ev.notes ? "\n📝 " + esc(ev.notes) : ""}${rec ? (en ? "\n🔁 repeats" : "\n🔁 se repete") : ""}`;
+  if (done) text += "\n<b>" + (en ? "Done" : "Cumprido") + (rec ? "" : ev.doneByName ? (en ? " by " : " por ") + esc(ev.doneByName) : "") + "</b>";
+  const id = evId(r), rows = [];
+  if (g.roles?.[u.uid] !== "viewer") {
+    rows.push(done ? [{ text: en ? "↩️ Undo done" : "↩️ Desfazer cumprido", callback_data: "u|" + id }] : [{ text: t.done, callback_data: "d|" + id }]);
+    if (!done) rows.push([...(r.s ? [{ text: t.h1, callback_data: "h|" + id }] : []), { text: t.d1, callback_data: "t|" + id }]);
+    rows.push([{ text: en ? "✏️ Edit" : "✏️ Editar", callback_data: "x|" + id }]);
+  }
+  rows.push([{ text: "📱 " + t.open, url: APP_URL }]);
+  return { text, kb: { inline_keyboard: rows } };
+}
+// Edição pelo Telegram: escolhe o campo e manda o novo valor como mensagem
+const FIELDS = { t: ["Título", "Title"], d: ["Data", "Date"], h: ["Horário", "Time"], l: ["Local", "Location"], n: ["Observação", "Notes"] };
+function editMenu(u, c, e, d8) {
+  const en = u.lang === "en", id = `${c}|${e}|${d8}`;
+  const rows = [["t", "d"], ["h", "l"], ["n"]].map((r) => r.map((f) => ({ text: (en ? FIELDS[f][1] : FIELDS[f][0]), callback_data: `f|${f}|${id}` })));
+  rows.push([{ text: en ? "⬅️ Back" : "⬅️ Voltar", callback_data: "o|" + id }]);
+  return { inline_keyboard: rows };
+}
+function askText(u, f, ev, rec) {
+  const en = u.lang === "en";
+  const cur = { t: ev.title, d: ev.date, h: ev.allDay ? (en ? "all day" : "dia inteiro") : `${ev.start || ""}${ev.end ? "–" + ev.end : ""}`, l: ev.location, n: ev.notes }[f] || "—";
+  const ex = { t: en ? "Send the new title." : "Mande o novo título.",
+    d: en ? "Send the new date, e.g. 12/15 or 12/15/2027." : "Mande a nova data, ex.: 15/12 ou 15/12/2027.",
+    h: en ? "Send the new time, e.g. 9:30 or 9:30-11:00. Send \"all day\" for an all-day appointment." : "Mande o novo horário, ex.: 9:30 ou 9:30-11:00. Mande \"dia inteiro\" para dia inteiro.",
+    l: en ? "Send the new location (or \"-\" to clear)." : "Mande o novo local (ou \"-\" para apagar).",
+    n: en ? "Send the new notes (or \"-\" to clear)." : "Mande a nova observação (ou \"-\" para apagar)." }[f];
+  const note = rec && (f === "t" || f === "l" || f === "n") ? (en ? "\n🔁 Applies to all repetitions." : "\n🔁 Vale para todas as repetições.")
+    : rec ? (en ? "\n🔁 Only this day changes; the other repetitions stay the same." : "\n🔁 Muda só este dia; as outras repetições continuam iguais.") : "";
+  return `✏️ <b>${esc(en ? FIELDS[f][1] : FIELDS[f][0])}</b> (${en ? "now" : "agora"}: ${esc(cur)})\n${ex}${note}`;
+}
+function parseDate(u, txt, base) {
+  const m = txt.trim().match(/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?$/); if (!m) return null;
+  let [a, b] = [Number(m[1]), Number(m[2])]; const [dd, mm] = u.lang === "en" ? [b, a] : [a, b];
+  let yy = m[3] ? Number(m[3]) : Number(base.slice(0, 4)); if (yy < 100) yy += 2000;
+  if (!m[3] && `${yy}-${pad(mm)}-${pad(dd)}` < base.slice(0, 10)) yy++;
+  if (mm < 1 || mm > 12 || dd < 1 || dd > daysIn(yy, mm - 1)) return null;
+  return `${yy}-${pad(mm)}-${pad(dd)}`;
+}
+function parseHm(s) {
+  const m = String(s).trim().toLowerCase().match(/^(\d{1,2})(?:[:h.](\d{2}))?\s*h?$/); if (!m) return null;
+  const h = Number(m[1]), mi = Number(m[2] || 0); if (h > 23 || mi > 59) return null; return pad(h) + ":" + pad(mi);
+}
+async function applyEdit(env, u, pend, text) {
+  const en = u.lang === "en", { c, e, d: day, f } = pend, path = `groups/${c}/events/${e}`;
+  const g = await getDoc(env, "groups/" + c), ev = await getDoc(env, path);
+  if (!g || !ev || !(g.memberIds || []).includes(u.uid) || g.roles?.[u.uid] === "viewer") { await env.AVISOS.delete("edit:" + u.tg); return tg(env, "sendMessage", { chat_id: u.tg, text: L(u).already }); }
+  const rec = isRec(ev), val = text.trim();
+  const bad = (m) => tg(env, "sendMessage", { chat_id: u.tg, text: m });
+  let upd = null, newDay = day;
+  if (f === "t") { if (!val) return bad(en ? "Send a title." : "Mande um título."); upd = { title: val.slice(0, 120) }; }
+  if (f === "l") upd = { location: val === "-" ? "" : val.slice(0, 200) };
+  if (f === "n") upd = { notes: val === "-" ? "" : val.slice(0, 1000) };
+  if (f === "d") { const nd = parseDate(u, val, localYmd(Date.now(), u.tz || DEF_TZ)); if (!nd) return bad(en ? "I didn't get the date. Example: 12/15 or 12/15/2027." : "Não entendi a data. Exemplo: 15/12 ou 15/12/2027."); upd = { date: nd }; newDay = nd; }
+  if (f === "h") {
+    if (/^(dia inteiro|all day|o dia todo)$/i.test(val)) upd = { allDay: true };
+    else {
+      const [a, b] = val.split(/\s*(?:-|–|a|até|to)\s*/); const st = parseHm(a), fi = b ? parseHm(b) : null;
+      if (!st || (b && !fi)) return bad(en ? "I didn't get the time. Example: 9:30 or 9:30-11:00." : "Não entendi o horário. Exemplo: 9:30 ou 9:30-11:00.");
+      let end = fi;
+      if (!end) { const [h1, m1] = (ev.start || "09:00").split(":").map(Number), [h2, m2] = (ev.end || ev.start || "10:00").split(":").map(Number); const dur = ev.allDay ? 60 : Math.max(0, h2 * 60 + m2 - (h1 * 60 + m1)); end = shiftTime(st, dur) || "23:59"; }
+      upd = { allDay: false, start: st, end };
+    }
+  }
+  if (!upd) return;
+  if (rec && (f === "d" || f === "h")) {
+    const copy = { title: ev.title, notes: ev.notes || "", location: ev.location || "", allDay: !!ev.allDay, start: ev.start || "", end: ev.end || "",
+      reminder: ev.reminder ?? -1, repeat: "none", interval: 1, endType: "never", until: "", count: 0, tz: ev.tz || DEF_TZ, countries: ev.countries || ["BR"], date: day, ...upd,
+      createdBy: u.uid, createdByName: u.name || "" };
+    const nid = newId();
+    await commit(env, [wCreate(`groups/${c}/events`, nid, copy, ["createdAt"]), wUpdate(path, {}, { union: { exDates: [day] }, now: ["updatedAt"] })]);
+    pend = { ...pend, e: nid };
+  } else await commit(env, [wUpdate(path, upd, { now: ["updatedAt"] })]);
+  await env.AVISOS.delete("edit:" + u.tg);
+  await logAction(env, u, "evento_editado", `${ev.title} (Telegram)`);
+  await markDirty(env);
+  const card = await evCardMsg(env, u, c, pend.e, newDay);
+  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: (en ? "✅ Saved. It's updated in the app too.\n\n" : "✅ Alterado. Já está atualizado no app também.\n\n") + (card?.text || ""), reply_markup: card?.kb });
 }
 async function listsOf(env, uid) {
   return (await runQuery(env, "", { from: [{ collectionId: "groups" }], where: fOp("memberIds", "ARRAY_CONTAINS", uid) })).filter((g) => g.type === "list");
 }
 // Lista de compras no Telegram: um botão por item; tocar marca como comprado (tocar de novo desfaz)
-const itemLabel = (i) => `${i.done ? "✅" : "🛒"} ${i.name}${i.qty && i.qty !== 1 ? ` (${i.qty} ${i.unit || ""})`.replace(" )", ")") : ""}`.slice(0, 60);
-async function listKeyboard(env, gid, u) {
+const itemLabel = (i, st) => `${i.done ? "✅" : "🛒"} ${st && i.store ? "[" + i.store + "] " : ""}${i.name}${i.qty && i.qty !== 1 ? ` (${i.qty} ${i.unit || ""})`.replace(" )", ")") : ""}`.slice(0, 60);
+const ctyOf = (x) => (Array.isArray(x.countries) && x.countries.length ? x.countries : ["BR"]);
+// Ordenação (a = A→Z, z = Z→A, s = loja, r = adicionados por último) e país (x = todos, B = Brasil, U = EUA), guardados no próprio botão
+const SORTS = { a: ["🔤 A→Z", "🔤 A→Z"], z: ["🔤 Z→A", "🔤 Z→A"], s: ["🏬 Loja", "🏬 Store"], r: ["🕘 Recentes", "🕘 Recent"] };
+const ts = (x) => Date.parse(x || 0) || 0;
+async function listKeyboard(env, gid, u, st = "ax") {
+  const [mo, cy] = [st[0] in SORTS ? st[0] : "a", "xBU".includes(st[1]) ? st[1] : "x"];
+  const en = u.lang === "en", cmp = (a, b) => String(a.name).localeCompare(String(b.name), en ? "en" : "pt", { sensitivity: "base", numeric: true });
   const all = await runQuery(env, "groups/" + gid, { from: [{ collectionId: "items" }] });
-  const pend = all.filter((i) => !i.done).sort((a, b) => String(a.name).localeCompare(String(b.name), "pt"));
-  const viaTg = all.filter((i) => i.done && i.doneVia === "telegram" && !i.stocked && Date.now() - Date.parse(i.doneAt || 0) < 2 * 86400000);
-  const rows = [...pend, ...viaTg].slice(0, 80).map((i) => [{ text: itemLabel(i), callback_data: `b|${gid}|${i.id}` }]);
-  rows.push([{ text: "🔄 " + (u.lang === "en" ? "Refresh" : "Atualizar"), callback_data: `r|${gid}` }, { text: "📱 " + L(u).open, url: APP_URL }]);
+  const hasUS = all.some((i) => ctyOf(i).includes("US"));
+  const okC = (i) => cy === "x" || ctyOf(i).includes(cy === "B" ? "BR" : "US");
+  const sorter = { a: cmp, z: (a, b) => cmp(b, a), s: (a, b) => String(a.store || "~").localeCompare(String(b.store || "~"), "pt") || cmp(a, b), r: (a, b) => ts(b.createdAt) - ts(a.createdAt) || cmp(a, b) }[mo];
+  const pend = all.filter((i) => !i.done && okC(i)).sort(sorter);
+  const viaTg = all.filter((i) => i.done && i.doneVia === "telegram" && !i.stocked && okC(i) && Date.now() - ts(i.doneAt) < 2 * 86400000).sort(sorter);
+  const tag = mo + cy;
+  const rows = [...pend, ...viaTg].slice(0, 70).map((i) => [{ text: itemLabel(i, mo === "s"), callback_data: `b|${gid}|${i.id}|${tag}` }]);
+  rows.push(Object.keys(SORTS).map((k) => ({ text: (k === mo ? "• " : "") + SORTS[k][en ? 1 : 0], callback_data: `r|${gid}|${k}${cy}` })));
+  if (hasUS) rows.push([["x", "🌎"], ["B", "🇧🇷"], ["U", "🇺🇸"]].map(([k, l]) => ({ text: (k === cy ? "• " : "") + l, callback_data: `r|${gid}|${mo}${k}` })));
+  rows.push([{ text: "🔄 " + (en ? "Refresh" : "Atualizar"), callback_data: `r|${gid}|${tag}` }, { text: "📱 " + L(u).open, url: APP_URL }]);
   return { pend: pend.length, kb: { inline_keyboard: rows } };
 }
 function listText(u, g, pend) {
   const en = u.lang === "en";
-  return `🛒 <b>${esc(g.name)}</b>\n` + (pend ? (en ? `${pend} item(s) to buy. Tap an item when it goes in the cart (tap again to undo).` : `${pend} ${pend === 1 ? "item" : "itens"} para comprar. Toque no item quando colocar no carrinho (tocar de novo desfaz).`)
-    : (en ? "Nothing left to buy. 🎉" : "Nada mais para comprar. 🎉"));
+  return `🛒 <b>${esc(g.name)}</b>\n` + (pend ? (en ? `${pend} item(s) to buy. Tap an item when it goes in the cart (tap again to undo). The buttons below sort and filter.` : `${pend} ${pend === 1 ? "item" : "itens"} para comprar. Toque no item quando colocar no carrinho (tocar de novo desfaz). Os botões de baixo ordenam e filtram.`)
+    : (en ? "Nothing left to buy here. 🎉" : "Nada para comprar aqui. 🎉"));
 }
 async function tgList(env, u) {
   const lists = await listsOf(env, u.uid);
@@ -389,7 +515,7 @@ async function tgList(env, u) {
     await tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: listText(u, g, pend), reply_markup: kb });
   }
 }
-async function tgItem(env, cq, u, a, gid, iid) {
+async function tgItem(env, cq, u, a, gid, iid, st) {
   const g = await getDoc(env, "groups/" + gid);
   if (!g || !(g.memberIds || []).includes(u.uid)) return tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "🔒" });
   if (a === "b") {
@@ -404,7 +530,7 @@ async function tgItem(env, cq, u, a, gid, iid) {
       await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "↩️ " + it.name });
     } else await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "✅" });
   } else await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "🔄" });
-  const { pend, kb } = await listKeyboard(env, gid, u);
+  const { pend, kb } = await listKeyboard(env, gid, u, a === "r" ? iid : st);
   await tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML", text: listText(u, g, pend), reply_markup: kb });
 }
 const isLow = (s) => Number(s.minQty) > 0 ? Number(s.qty) <= Number(s.minQty) : Number(s.qty) <= 0;
@@ -435,10 +561,32 @@ async function tgCallback(env, cq) {
   const [a, c, e, d8] = String(cq.data || "").split("|");
   const u = await userByChat(env, cq.message.chat.id);
   if (!u) return tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "?" });
-  if (a === "b" || a === "r") return tgItem(env, cq, u, a, c, e);
+  if (a === "b" || a === "r") return tgItem(env, cq, u, a, c, e, d8);
+  const en = u.lang === "en";
+  if (a === "o" || a === "x") {
+    const day = `${d8.slice(0, 4)}-${d8.slice(4, 6)}-${d8.slice(6, 8)}`;
+    const card = await evCardMsg(env, u, c, e, day);
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+    if (!card) return tg(env, "sendMessage", { chat_id: u.tg, text: L(u).already });
+    if (a === "o") return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: card.text, reply_markup: card.kb });
+    return tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML", text: card.text + "\n\n" + (en ? "✏️ What do you want to change?" : "✏️ O que você quer mudar?"), reply_markup: editMenu(u, c, e, d8) });
+  }
+  if (a === "f") {
+    const [, f, c2, e2, d82] = String(cq.data).split("|");
+    const day = `${d82.slice(0, 4)}-${d82.slice(4, 6)}-${d82.slice(6, 8)}`;
+    const ev = await getDoc(env, `groups/${c2}/events/${e2}`);
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+    if (!ev || !FIELDS[f]) return tg(env, "sendMessage", { chat_id: u.tg, text: L(u).already });
+    await env.AVISOS.put("edit:" + cq.message.chat.id, JSON.stringify({ c: c2, e: e2, d: day, f }), { expirationTtl: 900 });
+    return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: askText(u, f, ev, isRec(ev)), reply_markup: { force_reply: true, input_field_placeholder: en ? "New value" : "Novo valor" } });
+  }
   const day = `${d8.slice(0, 4)}-${d8.slice(4, 6)}-${d8.slice(6, 8)}`;
   const res = await applyAction(env, u, a, c, e, day);
   await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: res.msg.replace(/<[^>]+>/g, "") });
+  if (res.ok && (a === "d" || a === "u")) {
+    const card = await evCardMsg(env, u, c, e, day);
+    if (card) return tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML", text: card.text, reply_markup: card.kb });
+  }
   if (res.ok) await tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML",
     text: (cq.message.text ? esc(cq.message.text) : "") + "\n\n<b>" + esc(res.msg) + "</b>", reply_markup: { inline_keyboard: [[{ text: "📱 " + L(u).open, url: APP_URL }]] } });
 }
@@ -456,6 +604,12 @@ async function applyAction(env, u, a, c, e, day) {
   const ev = await getDoc(env, path);
   if (!ev) return { ok: false, msg: t.already };
   const rec = isRec(ev), name = u.name || "";
+  if (a === "u") {
+    if (rec) await commit(env, [{ ...wUpdate(path, {}, { now: ["updatedAt"] }), updateTransforms: [{ fieldPath: "doneDates", removeAllFromArray: { values: [toV(day)] } }, { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }] }]);
+    else await commit(env, [wUpdate(path, { done: false }, { remove: ["doneBy", "doneByName", "doneAt"], now: ["updatedAt"] })]);
+    await markDirty(env);
+    return { ok: true, msg: u.lang === "en" ? "↩️ Marked as not done" : "↩️ Voltou para não cumprido" };
+  }
   if (a === "d") {
     if (rec) await commit(env, [wUpdate(path, {}, { union: { doneDates: [day] }, now: ["updatedAt"] })]);
     else await commit(env, [wUpdate(path, { done: true, doneBy: u.uid, doneByName: name }, { now: ["doneAt", "updatedAt"] })]);
