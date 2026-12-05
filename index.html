@@ -262,6 +262,10 @@
 
   /* Modal */
   .modal-bg { position: fixed; inset: 0; background: rgba(8,10,20,.5); z-index: 30; display: flex; align-items: flex-end; justify-content: center; animation: fade .15s; }
+  .modal-bg { overscroll-behavior: contain; touch-action: none; }
+  .modal-bg .modal, .modal-bg .modal * { touch-action: pan-x pan-y pinch-zoom; }
+  .modal, #fsList, .modal [style*="overflow-y:auto"], .modal [style*="overflow-x:auto"] { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
   .modal { background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 24px 24px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); animation: up .2s ease-out; }
   .modal .grip { width: 40px; height: 5px; border-radius: 5px; background: var(--line); margin: 0 auto 12px; }
   @media (min-width: 640px) { .modal-bg { align-items: center; } .modal { border-radius: 24px; } .modal .grip { display: none; } }
@@ -501,10 +505,14 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.15.0";
-const APP_BUILD = "04/12/2026 20:46";
+const APP_VERSION = "1.15.1";
+const APP_BUILD = "04/12/2026 20:53";
 const CHANGELOG = [
-  { v: "1.15.0", d: APP_BUILD, items: [
+  { v: "1.15.1", d: APP_BUILD, items: [
+    "Janelas abertas não fazem mais a tela de trás rolar junto",
+    "Itens do estoque: ordenar por nome (A→Z / Z→A), acabando primeiro, menor quantidade ou local",
+  ] },
+  { v: "1.15.0", d: "04/12/2026 20:46", items: [
     "Tudo que é marcado como comprado vai para o estoque: soma se já existe, cadastra se for novo",
     "Produto parecido (ex.: nome diferente no cupom): o app pergunta se é o mesmo e junta os dois; a resposta fica guardada",
     "Cupom fiscal: todos os itens já vêm marcados para entrar no estoque",
@@ -742,14 +750,31 @@ function errMsg(e) {
   return map[c] || (e?.message || "Algo deu errado.");
 }
 
+// Trava a tela de trás enquanto há uma janela aberta (não rola junto)
+let modalCount = 0, savedScroll = 0;
+function lockBody() {
+  if (modalCount++ > 0) return;
+  savedScroll = window.scrollY;
+  document.body.style.top = `-${savedScroll}px`;
+  document.body.classList.add("modal-open");
+}
+function unlockBody() {
+  if (--modalCount > 0) return;
+  modalCount = 0;
+  document.body.classList.remove("modal-open");
+  document.body.style.top = "";
+  window.scrollTo(0, savedScroll);
+}
 function openModal(html, onMount) {
   const bg = document.createElement("div");
   bg.className = "modal-bg";
   bg.innerHTML = `<div class="modal"><div class="grip"></div>${html}</div>`;
   bg.addEventListener("click", (ev) => { if (ev.target === bg) close(); });
   $("modalRoot").appendChild(bg);
+  lockBody();
   const m = bg.querySelector(".modal");
-  function close() { bg.dispatchEvent(new Event("closing")); bg.remove(); }
+  let closed = false;
+  function close() { if (closed) return; closed = true; bg.dispatchEvent(new Event("closing")); bg.remove(); unlockBody(); }
   onMount && onMount(m, close, bg);
   return close;
 }
@@ -1865,19 +1890,23 @@ function fromStockModal() {
   const inList = (s) => keysOf(s).some((k) => pendingKeys.has(k));
   const suggest = (s) => isLow(s) ? Math.max(1, (Number(s.minQty) || 0) * 2 - (Number(s.qty) || 0)) : 1;
   const sel = new Map(); // id -> quantidade
-  let filter = "all", q = "";
+  let filter = "all", q = "", sortBy = localStorage.getItem("af_fsSort") || "az";
+  const FS_SORTS = { az: ["Nome (A → Z)", byName], za: ["Nome (Z → A)", (a, b) => byName(b, a)], low: ["Acabando primeiro", (a, b) => (isLow(b) - isLow(a)) || byName(a, b)],
+    qty: ["Menor quantidade", (a, b) => (Number(a.qty) || 0) - (Number(b.qty) || 0) || byName(a, b)], loc: ["Por local", (a, b) => coll.compare(a.location || "~", b.location || "~") || byName(a, b)] };
+  if (!FS_SORTS[sortBy]) sortBy = "az";
   openModal(`<h3>📦 Comprar itens do estoque</h3>
     <p class="muted small" style="margin:0 0 8px">Marque o que quer comprar e ajuste a quantidade.</p>
     <input type="search" id="fsQ" placeholder="Buscar no estoque…">
     <div class="chips" style="margin-top:8px"><button class="chip on" data-fs="all">Todos</button><button class="chip" data-fs="low">⚠️ Acabando</button><button class="chip" data-fs="sel">Marcados</button></div>
-    <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn small" id="fsLow">Marcar todos que estão acabando</button><button class="btn small ghost" id="fsNone">Desmarcar todos</button></div>
+    <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="btn small" id="fsLow">Marcar os que estão acabando</button><button class="btn small ghost" id="fsNone">Desmarcar</button>
+      <span class="grow"></span><label class="sortbox">↕︎ <select id="fsSort" aria-label="Ordenar">${Object.entries(FS_SORTS).map(([k, [l]]) => `<option value="${k}" ${k === sortBy ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
     <div class="card flush" id="fsList" style="max-height:50vh;overflow-y:auto"></div>
     <div class="actions" style="position:sticky;bottom:-1px;background:var(--card);padding-top:10px"><button class="btn ghost" id="fsC">Cancelar</button><button class="btn primary" id="fsOk">Adicionar</button></div>`, (m, close) => {
     const draw = () => {
       let arr = S.stock.filter((s) => !q || normKey(s.name).includes(q));
       if (filter === "low") arr = arr.filter(isLow);
       if (filter === "sel") arr = arr.filter((s) => sel.has(s.id));
-      arr.sort((a, b) => (isLow(b) - isLow(a)) || coll.compare(a.name || "", b.name || ""));
+      arr.sort(FS_SORTS[sortBy][1]);
       m.querySelector("#fsList").innerHTML = arr.length ? arr.map((s) => {
         const on = sel.has(s.id), img = s.photo || s.imageUrl, already = inList(s);
         return `<div class="item" style="cursor:default">
@@ -1896,6 +1925,7 @@ function fromStockModal() {
       m.querySelector("#fsOk").disabled = !sel.size;
     };
     m.querySelector("#fsQ").oninput = (e) => { q = normKey(e.target.value); draw(); };
+    m.querySelector("#fsSort").onchange = (e) => { sortBy = e.target.value; localStorage.setItem("af_fsSort", sortBy); draw(); };
     m.querySelectorAll("[data-fs]").forEach((b) => b.onclick = () => { filter = b.dataset.fs; draw(); });
     m.querySelector("#fsLow").onclick = () => { S.stock.filter(isLow).forEach((s) => { if (!sel.has(s.id)) sel.set(s.id, suggest(s)); }); draw(); };
     m.querySelector("#fsNone").onclick = () => { sel.clear(); draw(); };
