@@ -743,7 +743,7 @@ const fbApp = initializeApp(firebaseConfig);
 const RECAPTCHA_SITE_KEY = "6LfDET4uAAAAAIBzBKDoz_ubXookU1asBrdhcyRJ";
 // Avisos com o app fechado (Telegram e notificação no celular) — Cloudflare Worker "app-familia-avisos"
 const AVISOS_URL = "https://app-familia-avisos.sidnei-denise.workers.dev";
-const TG_BOT = ""; // nome do robô no Telegram (sem @)
+const TG_BOT = "AppFamiliaAlmeidaBot"; // nome do robô no Telegram (sem @)
 const VAPID_KEY = "BP5u9YeErwNoqtjdZzpzZdLYzeVtQCTpAZ4yXa2q6OEh-Ctq36Cqa7NO0LIJwb3xWzq5F5_Zr9LzJl69SEz1huQ"; // Firebase → Cloud Messaging → Web Push (chave pública)
 const MY_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Cuiaba"; } catch { return "America/Cuiaba"; } })();
 const appCheckReady = (location.protocol === "https:" ? import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js").then((ac) => {
