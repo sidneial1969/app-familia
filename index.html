@@ -378,7 +378,10 @@
           <button class="icon-btn" id="btnScanQuick" title="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
           <button class="go" id="btnAddQuick" title="Adicionar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
-        <button class="btn block" id="btnReceipt" style="margin:10px 0 2px">🧾 Ler cupom fiscal da compra</button>
+        <div class="grid2" style="margin:10px 0 2px">
+          <button class="btn" id="btnFromStock">📦 Itens do estoque</button>
+          <button class="btn" id="btnReceipt">🧾 Ler cupom fiscal</button>
+        </div>
         <div class="section-title">A comprar <span class="count" id="cntPending">0</span><span class="grow"></span>
           <label class="sortbox">↕︎ <select id="shopSort" aria-label="Ordenar lista de compras"></select></label></div>
         <div class="card flush" id="itemsPending"></div>
@@ -498,10 +501,17 @@ import {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.14.2";
-const APP_BUILD = "03/12/2026 23:30";
+const APP_VERSION = "1.15.0";
+const APP_BUILD = "04/12/2026 20:46";
 const CHANGELOG = [
-  { v: "1.14.2", d: APP_BUILD, items: [
+  { v: "1.15.0", d: APP_BUILD, items: [
+    "Tudo que é marcado como comprado vai para o estoque: soma se já existe, cadastra se for novo",
+    "Produto parecido (ex.: nome diferente no cupom): o app pergunta se é o mesmo e junta os dois; a resposta fica guardada",
+    "Cupom fiscal: todos os itens já vêm marcados para entrar no estoque",
+    "Botão \"Guardar no estoque\" mostra quantos comprados ainda não entraram",
+    "Compras: \"📦 Itens do estoque\" para escolher produtos do estoque, com quantidade, e pôr na lista (atalho para marcar os que estão acabando)",
+  ] },
+  { v: "1.14.2", d: "03/12/2026 23:30", items: [
     "Aviso de confirmação de e-mail mais claro: não é obrigatório (com o link de convite não precisa) e pode ser fechado",
   ] },
   { v: "1.14.1", d: "03/12/2026 14:55", items: [
@@ -1794,7 +1804,9 @@ function renderCompras() {
   $("itemsDone").innerHTML = done.length ? done.map((i) => itemRow(i, editable)).join("") : `<div class="empty small">Nenhum item comprado ainda.</div>`;
   $("cntPending").textContent = pending.length; $("cntDone").textContent = done.length;
   $("btnClearDone").classList.toggle("hidden", !done.length || !editable);
-  $("btnToStock").classList.toggle("hidden", !done.some((i) => !i.stocked) || !editable);
+  const notStocked = done.filter((i) => !i.stocked).length;
+  $("btnToStock").classList.toggle("hidden", !notStocked || !editable);
+  $("btnToStock").textContent = `📦 Guardar no estoque (${notStocked})`;
   const sum = (arr) => arr.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
   const total = S.items.length;
   $("shopName").textContent = g.name;
@@ -1809,11 +1821,16 @@ async function toggleDone(id) {
   const listId = S.currentList, nowDone = !it.done;
   try {
     const upd = { done: nowDone, doneAt: nowDone ? serverTimestamp() : null, doneByName: nowDone ? S.myName : null };
-    const st = findStock(it);
-    if (nowDone && st) { await adjustStock(st, Number(it.qty) || 1, "compra", true); upd.stocked = true; }
-    if (!nowDone && it.stocked && st) { await adjustStock(st, -(Number(it.qty) || 1), "ajuste", true); upd.stocked = false; }
+    if (!nowDone && it.stocked) { const st = findStock(it); if (st) await adjustStock(st, -(Number(it.qty) || 1), "ajuste", true); upd.stocked = false; }
     await updateDoc(doc(db, "groups", listId, "items", id), upd);
-    if (nowDone) { if (Number(it.price) > 0) recordPrice(listId, it); logAction("item_comprado", it.name); if (st) toast(`📦 Estoque de ${it.name}: +${numStr(it.qty || 1)}`); }
+    if (nowDone) {
+      if (Number(it.price) > 0) recordPrice(listId, it);
+      logAction("item_comprado", it.name);
+      if (!it.stocked) {
+        const r = await addPurchaseToStock(it);
+        if (r) { await updateDoc(doc(db, "groups", listId, "items", id), { stocked: true }); toast(`📦 ${it.name}: +${numStr(it.qty || 1)} no estoque${r === "novo" ? " (cadastrado)" : ""}`); }
+      }
+    }
   } catch (e) { toast(errMsg(e)); }
 }
 function recordPrice(listId, it) {
@@ -1839,6 +1856,74 @@ $("btnAddQuick").onclick = addQuick;
 $("quickItem").addEventListener("keydown", (e) => { if (e.key === "Enter") addQuick(); });
 $("btnScanQuick").onclick = () => scanAndChoose("list");
 $("btnReceipt").onclick = () => receiptStart();
+$("btnFromStock").onclick = () => fromStockModal();
+function fromStockModal() {
+  const g = groupById(S.currentList); if (!g) return;
+  if (!canEdit(g)) return toast("Você é leitor nesta lista.");
+  if (!S.stock.length) return toast("O estoque desta lista está vazio. Cadastre itens na aba Estoque.");
+  const pendingKeys = new Set(S.items.filter((i) => !i.done).flatMap((i) => keysOf(i)));
+  const inList = (s) => keysOf(s).some((k) => pendingKeys.has(k));
+  const suggest = (s) => isLow(s) ? Math.max(1, (Number(s.minQty) || 0) * 2 - (Number(s.qty) || 0)) : 1;
+  const sel = new Map(); // id -> quantidade
+  let filter = "all", q = "";
+  openModal(`<h3>📦 Comprar itens do estoque</h3>
+    <p class="muted small" style="margin:0 0 8px">Marque o que quer comprar e ajuste a quantidade.</p>
+    <input type="search" id="fsQ" placeholder="Buscar no estoque…">
+    <div class="chips" style="margin-top:8px"><button class="chip on" data-fs="all">Todos</button><button class="chip" data-fs="low">⚠️ Acabando</button><button class="chip" data-fs="sel">Marcados</button></div>
+    <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn small" id="fsLow">Marcar todos que estão acabando</button><button class="btn small ghost" id="fsNone">Desmarcar todos</button></div>
+    <div class="card flush" id="fsList" style="max-height:50vh;overflow-y:auto"></div>
+    <div class="actions" style="position:sticky;bottom:-1px;background:var(--card);padding-top:10px"><button class="btn ghost" id="fsC">Cancelar</button><button class="btn primary" id="fsOk">Adicionar</button></div>`, (m, close) => {
+    const draw = () => {
+      let arr = S.stock.filter((s) => !q || normKey(s.name).includes(q));
+      if (filter === "low") arr = arr.filter(isLow);
+      if (filter === "sel") arr = arr.filter((s) => sel.has(s.id));
+      arr.sort((a, b) => (isLow(b) - isLow(a)) || coll.compare(a.name || "", b.name || ""));
+      m.querySelector("#fsList").innerHTML = arr.length ? arr.map((s) => {
+        const on = sel.has(s.id), img = s.photo || s.imageUrl, already = inList(s);
+        return `<div class="item" style="cursor:default">
+          <input type="checkbox" data-fsc="${s.id}" ${on ? "checked" : ""} style="width:22px;height:22px;flex:none">
+          ${img ? `<img class="thumb" src="${esc(img)}" alt="">` : `<div class="thumb">📦</div>`}
+          <div class="grow" style="min-width:0"><div class="name ellipsis">${esc(s.name)}</div>
+            <div class="small muted">tem ${numStr(s.qty) || "0"} ${esc(s.unit || "un")}${isLow(s) ? ' · <span class="pill warn">acabando</span>' : ""}${already ? ' · <span class="pill ok">já na lista</span>' : ""}</div></div>
+          ${on ? `<div class="stepper"><button data-fsm="${s.id}">−</button><div class="q">${numStr(sel.get(s.id))}<small>${esc(s.unit || "un")}</small></div><button data-fsp="${s.id}">+</button></div>` : ""}
+        </div>`;
+      }).join("") : `<div class="empty">Nada encontrado.</div>`;
+      m.querySelectorAll("[data-fsc]").forEach((c) => c.onchange = () => { const s = S.stock.find((x) => x.id === c.dataset.fsc); c.checked ? sel.set(s.id, suggest(s)) : sel.delete(s.id); draw(); });
+      m.querySelectorAll("[data-fsm]").forEach((b) => b.onclick = () => { const v = sel.get(b.dataset.fsm); sel.set(b.dataset.fsm, Math.max(1, v - 1)); draw(); });
+      m.querySelectorAll("[data-fsp]").forEach((b) => b.onclick = () => { sel.set(b.dataset.fsp, sel.get(b.dataset.fsp) + 1); draw(); });
+      m.querySelectorAll("[data-fs]").forEach((b) => b.classList.toggle("on", b.dataset.fs === filter));
+      m.querySelector("#fsOk").textContent = sel.size ? `Adicionar ${sel.size} à lista` : "Adicionar";
+      m.querySelector("#fsOk").disabled = !sel.size;
+    };
+    m.querySelector("#fsQ").oninput = (e) => { q = normKey(e.target.value); draw(); };
+    m.querySelectorAll("[data-fs]").forEach((b) => b.onclick = () => { filter = b.dataset.fs; draw(); });
+    m.querySelector("#fsLow").onclick = () => { S.stock.filter(isLow).forEach((s) => { if (!sel.has(s.id)) sel.set(s.id, suggest(s)); }); draw(); };
+    m.querySelector("#fsNone").onclick = () => { sel.clear(); draw(); };
+    m.querySelector("#fsC").onclick = close;
+    m.querySelector("#fsOk").onclick = async () => {
+      m.querySelector("#fsOk").disabled = true;
+      let added = 0, upd = 0;
+      try {
+        for (const [id, qty] of sel) {
+          const s = S.stock.find((x) => x.id === id); if (!s) continue;
+          const existing = S.items.find((i) => !i.done && keysOf(i).some((k) => keysOf(s).includes(k)));
+          if (existing) { await updateDoc(doc(db, "groups", S.currentList, "items", existing.id), { qty, unit: s.unit || existing.unit || "un" }); upd++; continue; }
+          const last = await lastPriceFor(s);
+          await addDoc(collection(db, "groups", S.currentList, "items"), {
+            name: s.name, qty, unit: s.unit || "un", price: last?.price || 0, store: last?.store || "", barcode: s.barcode || "",
+            photo: s.photo || "", imageUrl: s.imageUrl || "", notes: "", fromStock: true, done: false,
+            createdBy: S.user.uid, createdByName: S.myName, createdAt: serverTimestamp(),
+          });
+          added++;
+        }
+        logAction("item_adicionado", `${added + upd} item(ns) do estoque`);
+        close();
+        toast(`🛒 ${added} adicionado(s) à lista${upd ? `, ${upd} já estava(m) e teve a quantidade ajustada` : ""}.`, 4000);
+      } catch (e) { toast(errMsg(e)); m.querySelector("#fsOk").disabled = false; }
+    };
+    draw();
+  });
+}
 $("btnClearDone").onclick = async () => {
   const done = S.items.filter((i) => i.done);
   if (!(await confirmBox(`Remover ${done.length} item(ns) comprado(s) da lista? O histórico de preços continua guardado.`, "Remover"))) return;
@@ -1849,15 +1934,16 @@ $("btnClearDone").onclick = async () => {
 $("btnToStock").onclick = async () => {
   const todo = S.items.filter((i) => i.done && !i.stocked);
   if (!todo.length) return;
-  if (!(await confirmBox(`Guardar ${todo.length} item(ns) comprado(s) no estoque? Os que já existem no estoque terão a quantidade somada; os novos serão cadastrados.`, "Guardar", false))) return;
+  if (!(await confirmBox(`Guardar ${todo.length} item(ns) comprado(s) no estoque? Os que já existem no estoque terão a quantidade somada; os novos serão cadastrados. Se algum for parecido com um que já existe, eu pergunto.`, "Guardar", false))) return;
   try {
+    let n = 0;
     for (const it of todo) {
-      const st = findStock(it);
-      if (st) await adjustStock(st, Number(it.qty) || 1, "compra", true);
-      else await createStock({ name: it.name, barcode: it.barcode || "", photo: it.photo || "", imageUrl: it.imageUrl || "", qty: Number(it.qty) || 1, unit: it.unit || "un", minQty: 0, location: "Despensa", expiry: "", notes: "" }, "compra");
+      const r = await addPurchaseToStock(it);
+      if (!r) continue;
       await updateDoc(doc(db, "groups", S.currentList, "items", it.id), { stocked: true });
+      n++;
     }
-    toast(`📦 ${todo.length} item(ns) guardado(s) no estoque`);
+    toast(`📦 ${n} item(ns) guardado(s) no estoque`);
   } catch (e) { toast(errMsg(e)); }
 };
 async function getPrices(listId) {
@@ -2191,7 +2277,7 @@ async function receiptReview(r) {
     row.item = pick(pendingItems, usedItems);
     row.stock = pick(S.stock, usedStock);
     row.name = row.item?.name || row.stock?.name || ak || "";
-    row.on = true; row.toList = true; row.toStock = !!row.stock && !(row.item?.done && row.item?.stocked);
+    row.on = true; row.toList = true; row.toStock = !(row.item?.done && row.item?.stocked);
   }
   // Nomes do catálogo da família para os códigos de barras ainda sem nome
   await Promise.all(rows.filter((x) => !x.name && validGtin(x.code)).map(async (x) => { const c = await catalogGet(x.code).catch(() => null); if (c?.name) x.name = c.name; }));
@@ -2257,9 +2343,13 @@ async function receiptReview(r) {
             if (x.stock) {
               await adjustStock(x.stock, x.qty, "compra (cupom)", true);
               if (!x.stock.barcode && validGtin(x.code)) await updateDoc(doc(db, "groups", listId, "stock", x.stock.id), { barcode: x.code, key: "cb:" + x.code });
+              stocked = true;
+            } else {
+              const rr = await resolveStockFor({ name, barcode, unit: x.unit });
+              if (rr.st) { await adjustStock(rr.st, x.qty, "compra (cupom)", true); stocked = true; }
+              else if (!rr.cancel) { await createStock({ name, barcode, photo: x.item?.photo || "", imageUrl: x.item?.imageUrl || "", qty: x.qty, unit: x.unit, minQty: 0, location: "Despensa", expiry: "", notes: "" }, "compra (cupom)"); stocked = true; }
             }
-            else await createStock({ name, barcode, photo: x.item?.photo || "", imageUrl: x.item?.imageUrl || "", qty: x.qty, unit: x.unit, minQty: 0, location: "Despensa", expiry: "", notes: "" }, "compra (cupom)");
-            stocked = true; toStock++;
+            if (stocked) toStock++;
           }
           if (x.toList) {
             if (x.item) {
@@ -2287,8 +2377,62 @@ async function receiptReview(r) {
 // ESTOQUE
 // =====================================================================
 function findStock(it) {
-  const keys = keysOf(it);
-  return S.stock.find((s) => keys.some((k) => keysOf(s).includes(k))) || null;
+  const keys = keysOf(it), nk = normKey(it.name || "");
+  return S.stock.find((s) => keys.some((k) => keysOf(s).includes(k)) || (nk && (s.aliases || []).includes(nk))) || null;
+}
+// Produtos parecidos no estoque (para perguntar se é o mesmo)
+function similarStock(name) {
+  const nk = normKey(name);
+  if (!nk) return [];
+  return S.stock
+    .filter((s) => normKey(s.name) !== nk && !(s.distinct || []).includes(nk))
+    .map((s) => ({ s, sc: Math.max(rcScore(name, s.name), rcScore(s.name, name)) }))
+    .filter((x) => x.sc >= 0.5)
+    .sort((a, b) => b.sc - a.sc).slice(0, 4).map((x) => x.s);
+}
+function askSameProduct(name, cands) {
+  return new Promise((res) => {
+    let answered = false;
+    openModal(`<h3>É o mesmo produto?</h3>
+      <p style="margin:4px 0 12px">Você comprou <b>${esc(name)}</b>. No estoque já existe:</p>
+      <div style="display:grid;gap:8px">${cands.map((c, i) => `<button class="btn block" data-same="${i}" style="justify-content:flex-start;text-align:left">
+        ${c.photo || c.imageUrl ? `<img class="thumb" src="${esc(c.photo || c.imageUrl)}" style="width:34px;height:34px">` : "📦"}
+        <span class="grow">É o mesmo que <b>${esc(c.name)}</b><br><span class="muted small">no estoque: ${numStr(c.qty) || "0"} ${esc(c.unit || "un")} · junta os dois</span></span></button>`).join("")}
+        <button class="btn primary block" data-same="new">Não, é outro produto (cadastrar separado)</button>
+      </div>
+      <p class="muted small">A resposta fica guardada: da próxima vez o app já sabe.</p>`, (m, close, bg) => {
+      bg.addEventListener("closing", () => { if (!answered) res(null); });
+      m.querySelectorAll("[data-same]").forEach((b) => b.onclick = () => { answered = true; close(); res(b.dataset.same === "new" ? "new" : cands[Number(b.dataset.same)]); });
+    });
+  });
+}
+// Decide em qual item do estoque entra uma compra (pergunta quando houver dúvida)
+async function resolveStockFor(it) {
+  const exact = findStock(it);
+  if (exact) return { st: exact };
+  const cands = similarStock(it.name);
+  if (!cands.length) return { st: null };
+  const ans = await askSameProduct(it.name, cands);
+  if (ans === null) return { cancel: true };
+  const nk = normKey(it.name), listId = S.currentList;
+  if (ans === "new") {
+    for (const c of cands) updateDoc(doc(db, "groups", listId, "stock", c.id), { distinct: arrayUnion(nk) }).catch(() => {});
+    return { st: null };
+  }
+  const upd = { aliases: arrayUnion(nk) };
+  if (!ans.barcode && it.barcode) { upd.barcode = it.barcode; upd.key = "cb:" + it.barcode; }
+  await updateDoc(doc(db, "groups", listId, "stock", ans.id), upd).catch(() => {});
+  ans.aliases = [...(ans.aliases || []), nk];
+  return { st: ans };
+}
+// Põe no estoque o que foi comprado (soma se já existe; cadastra se for novo)
+async function addPurchaseToStock(it, reason = "compra") {
+  const r = await resolveStockFor(it);
+  if (r.cancel) return false;
+  const qty = Number(it.qty) || 1;
+  if (r.st) await adjustStock(r.st, qty, reason, true);
+  else await createStock({ name: it.name, barcode: it.barcode || "", photo: it.photo || "", imageUrl: it.imageUrl || "", qty, unit: it.unit || "un", minQty: 0, location: "Despensa", expiry: "", notes: "" }, reason);
+  return r.st ? "somado" : "novo";
 }
 const isLow = (s) => (Number(s.qty) || 0) <= 0 || (Number(s.minQty) > 0 && Number(s.qty) <= Number(s.minQty));
 function expiryInfo(s) {
@@ -2306,6 +2450,7 @@ async function createStock(d, reason = "cadastro") {
   const ref = await addDoc(collection(db, "groups", S.currentList, "stock"), { ...d, key: priceKey(d), updatedAt: serverTimestamp(), updatedByName: S.myName, createdAt: serverTimestamp() });
   await addDoc(collection(db, "groups", S.currentList, "moves"), { stockId: ref.id, name: d.name, delta: Number(d.qty) || 0, qtyAfter: Number(d.qty) || 0, unit: d.unit, reason, byName: S.myName, date: serverTimestamp() });
   logAction("estoque_cadastro", d.name);
+  if (!S.stock.find((x) => x.id === ref.id)) S.stock.push({ id: ref.id, ...d, key: priceKey(d) }); // já reconhece na mesma leva
   return ref;
 }
 async function adjustStock(st, delta, reason, silent = false) {
