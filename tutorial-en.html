@@ -55,6 +55,19 @@
   .cores { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0; }
   .cores span { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
   .cores i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .search { position: relative; margin: 0 0 18px; }
+  .search input { width: 100%; font: inherit; font-size: 16px; padding: 14px 16px 14px 44px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); box-shadow: var(--shadow); outline: none; }
+  .search input:focus { border-color: var(--brand); }
+  .search .ic { position: absolute; left: 15px; top: 13px; font-size: 18px; }
+  #tutResults { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 8; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,.18); overflow: hidden; }
+  #tutResults:empty { display: none; }
+  #tutResults button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 11px 14px; color: var(--ink); font: inherit; cursor: pointer; }
+  #tutResults button:hover, #tutResults button:focus { background: var(--soft); }
+  #tutResults small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  #tutResults .none { padding: 12px 14px; color: var(--muted); }
+  h3 { scroll-margin-top: 80px; }
+  .hit { animation: hit 1.6s ease; border-radius: 8px; }
+  @keyframes hit { 0%, 40% { background: color-mix(in srgb, var(--brand) 25%, transparent); } 100% { background: transparent; } }
   .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; cursor: zoom-out; }
   .zoom img { max-width: 100%; max-height: 100%; border-radius: 12px; }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 30px; }
@@ -68,6 +81,8 @@
     <h2>Welcome to the Family App</h2>
     <p>Calendar, shopping list and home pantry, all shared with your family. Pick a section below for the step by step.</p>
   </div>
+
+  <div class="search"><span class="ic">🔎</span><input id="tutSearch" type="search" autocomplete="off" placeholder="What do you want to learn? E.g.: postpone, receipt, invite"><div id="tutResults"></div></div>
 
   <nav class="toc">
     <a href="#start"><span>🚀</span>Getting started</a>
@@ -318,6 +333,53 @@
   const z = document.getElementById("zoom"), zi = z.querySelector("img");
   document.querySelectorAll("figure img").forEach((im) => im.onclick = () => { zi.src = im.src; z.style.display = "flex"; });
   z.onclick = () => { z.style.display = "none"; };
+</script>
+
+<script>
+  // Busca no tutorial: filtra os tópicos e leva à parte certa
+  (function () {
+    const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const inp = document.getElementById("tutSearch"), out = document.getElementById("tutResults");
+    const items = [];
+    document.querySelectorAll("main section").forEach((sec) => {
+      const secTitle = sec.querySelector("h2").textContent.trim();
+      let cur = { el: sec, title: secTitle, sec: secTitle, text: "" };
+      items.push(cur);
+      [...sec.children].forEach((ch) => {
+        if (ch.tagName === "H3") {
+          if (!ch.id) ch.id = sec.id + "-" + items.length;
+          cur = { el: ch, title: ch.textContent.trim(), sec: secTitle, text: "" }; items.push(cur);
+        } else cur.text += " " + ch.textContent;
+      });
+    });
+    items.forEach((it) => { it.n = norm(it.title + " " + it.sec + " " + it.text); });
+    const go = (it) => {
+      out.innerHTML = ""; inp.blur();
+      it.el.scrollIntoView({ behavior: "smooth", block: "start" });
+      it.el.classList.remove("hit"); void it.el.offsetWidth; it.el.classList.add("hit");
+    };
+    function snip(it, words) {
+      const t = it.text.replace(/\s+/g, " ").trim(), nt = norm(t);
+      let i = -1; for (const w of words) { i = nt.indexOf(w); if (i >= 0) break; }
+      if (i < 0) return t.slice(0, 110) + (t.length > 110 ? "…" : "");
+      const a = Math.max(0, i - 40); return (a ? "…" : "") + t.slice(a, a + 120) + "…";
+    }
+    inp.addEventListener("input", () => {
+      const q = norm(inp.value.trim());
+      if (q.length < 2) { out.innerHTML = ""; return; }
+      const words = q.split(/\s+/).filter(Boolean);
+      const res = items.map((it) => {
+        if (!words.every((w) => it.n.includes(w))) return null;
+        const tn = norm(it.title);
+        return { it, score: words.reduce((s, w) => s + (tn.includes(w) ? 3 : 1), 0) + (it.el.tagName === "H3" ? 1 : 0) };
+      }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 8);
+      out.innerHTML = res.length ? res.map((r, i) => `<button data-i="${items.indexOf(r.it)}"><b>${r.it.title}</b><small>${r.it.el.tagName === "H3" ? r.it.sec + " · " : ""}${snip(r.it, words)}</small></button>`).join("")
+        : `<div class="none">${document.documentElement.lang === "en" ? "Nothing found. Try other words." : "Nada encontrado. Tente outras palavras."}</div>`;
+      out.querySelectorAll("button").forEach((b) => b.onclick = () => go(items[+b.dataset.i]));
+    });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = out.querySelector("button"); if (b) b.click(); } });
+    const q = new URLSearchParams(location.search).get("q"); if (q) { inp.value = q; inp.dispatchEvent(new Event("input")); }
+  })();
 </script>
 </body>
 </html>
