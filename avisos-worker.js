@@ -366,13 +366,46 @@ async function tgDay(env, u, offset) {
 async function listsOf(env, uid) {
   return (await runQuery(env, "", { from: [{ collectionId: "groups" }], where: fOp("memberIds", "ARRAY_CONTAINS", uid) })).filter((g) => g.type === "list");
 }
+// Lista de compras no Telegram: um botão por item; tocar marca como comprado (tocar de novo desfaz)
+const itemLabel = (i) => `${i.done ? "✅" : "🛒"} ${i.name}${i.qty && i.qty !== 1 ? ` (${i.qty} ${i.unit || ""})`.replace(" )", ")") : ""}`.slice(0, 60);
+async function listKeyboard(env, gid, u) {
+  const all = await runQuery(env, "groups/" + gid, { from: [{ collectionId: "items" }] });
+  const pend = all.filter((i) => !i.done).sort((a, b) => String(a.name).localeCompare(String(b.name), "pt"));
+  const viaTg = all.filter((i) => i.done && i.doneVia === "telegram" && !i.stocked && Date.now() - Date.parse(i.doneAt || 0) < 2 * 86400000);
+  const rows = [...pend, ...viaTg].slice(0, 80).map((i) => [{ text: itemLabel(i), callback_data: `b|${gid}|${i.id}` }]);
+  rows.push([{ text: "🔄 " + (u.lang === "en" ? "Refresh" : "Atualizar"), callback_data: `r|${gid}` }, { text: "📱 " + L(u).open, url: APP_URL }]);
+  return { pend: pend.length, kb: { inline_keyboard: rows } };
+}
+function listText(u, g, pend) {
+  const en = u.lang === "en";
+  return `🛒 <b>${esc(g.name)}</b>\n` + (pend ? (en ? `${pend} item(s) to buy. Tap an item when it goes in the cart (tap again to undo).` : `${pend} ${pend === 1 ? "item" : "itens"} para comprar. Toque no item quando colocar no carrinho (tocar de novo desfaz).`)
+    : (en ? "Nothing left to buy. 🎉" : "Nada mais para comprar. 🎉"));
+}
 async function tgList(env, u) {
-  const t = L(u), out = [];
-  for (const g of await listsOf(env, u.uid)) {
-    const items = await runQuery(env, "groups/" + g.id, { from: [{ collectionId: "items" }], where: fEq("done", false) });
-    if (items.length) out.push(`<b>${esc(g.name)}</b>\n` + items.map((i) => `• ${esc(i.name)}${i.qty && i.qty !== 1 ? ` (${i.qty} ${esc(i.unit || "")})` : ""}`).join("\n"));
+  const lists = await listsOf(env, u.uid);
+  if (!lists.length) return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: L(u).listEmpty });
+  for (const g of lists) {
+    const { pend, kb } = await listKeyboard(env, g.id, u);
+    await tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: listText(u, g, pend), reply_markup: kb });
   }
-  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: t.listHead + "\n\n" + (out.join("\n\n") || t.listEmpty) });
+}
+async function tgItem(env, cq, u, a, gid, iid) {
+  const g = await getDoc(env, "groups/" + gid);
+  if (!g || !(g.memberIds || []).includes(u.uid)) return tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "🔒" });
+  if (a === "b") {
+    if (g.roles?.[u.uid] === "viewer") return tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: u.lang === "en" ? "You're a viewer on this list." : "Você é leitor nesta lista." });
+    const path = `groups/${gid}/items/${iid}`, it = await getDoc(env, path);
+    if (!it) return tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: u.lang === "en" ? "Item no longer on the list." : "Esse item não está mais na lista." });
+    if (!it.done) {
+      await commit(env, [wUpdate(path, { done: true, doneBy: u.uid, doneByName: u.name || "", doneVia: "telegram", stocked: false }, { now: ["doneAt", "updatedAt"] })]);
+      await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "✅ " + it.name });
+    } else if (it.doneVia === "telegram" && !it.stocked) {
+      await commit(env, [wUpdate(path, { done: false, doneVia: "", doneByName: "" }, { now: ["updatedAt"] })]);
+      await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "↩️ " + it.name });
+    } else await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "✅" });
+  } else await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "🔄" });
+  const { pend, kb } = await listKeyboard(env, gid, u);
+  await tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML", text: listText(u, g, pend), reply_markup: kb });
 }
 const isLow = (s) => Number(s.minQty) > 0 ? Number(s.qty) <= Number(s.minQty) : Number(s.qty) <= 0;
 async function tgLow(env, u) {
@@ -402,6 +435,7 @@ async function tgCallback(env, cq) {
   const [a, c, e, d8] = String(cq.data || "").split("|");
   const u = await userByChat(env, cq.message.chat.id);
   if (!u) return tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "?" });
+  if (a === "b" || a === "r") return tgItem(env, cq, u, a, c, e);
   const day = `${d8.slice(0, 4)}-${d8.slice(4, 6)}-${d8.slice(6, 8)}`;
   const res = await applyAction(env, u, a, c, e, day);
   await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: res.msg.replace(/<[^>]+>/g, "") });
