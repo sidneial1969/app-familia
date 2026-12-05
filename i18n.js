@@ -270,6 +270,12 @@ export const EN = {
   "Telegram: /hoje, /amanha e o novo /proximos (7 dias) com um botão por compromisso: ✅ Cumprido (até para compromisso futuro), ↩️ Desfazer, ⏰ Adiar e ✏️ Editar": "Telegram: /hoje, /amanha and the new /proximos (7 days) with one button per appointment: ✅ Done (even for future appointments), ↩️ Undo, ⏰ Postpone and ✏️ Edit",
   "Telegram: editar título, data, horário, local ou observação mandando o novo valor; o app atualiza na hora para todos": "Telegram: edit title, date, time, location or notes by sending the new value; the app updates right away for everyone",
   "Telegram /lista: ordenar por A→Z, Z→A, loja ou recentes, e filtrar por país 🇧🇷/🇺🇸": "Telegram /lista: sort by A→Z, Z→A, store or recent, and filter by country 🇧🇷/🇺🇸",
+  "🔎 Procurar compromisso na Agenda (lupa no topo): busca no título, local e observação, dos últimos 3 meses aos próximos 12": "🔎 Search appointments in the Calendar (magnifier at the top): searches title, location and notes, from the last 3 months to the next 12",
+  "Telegram /proximos: botões 7 dias, 30 dias, 3 meses, 6 meses e 12 meses, com páginas; compromisso que se repete aparece uma vez só nos períodos longos": "Telegram /proximos: 7 days, 30 days, 3 months, 6 months and 12 months buttons, with pages; repeating appointments show once in long periods",
+  "Telegram /buscar: procura um compromisso (ex.: /buscar consulta)": "Telegram /buscar: search an appointment (e.g. /buscar dentist)",
+  "Telegram: listas alinhadas à esquerda e numeradas, com botões de número": "Telegram: left-aligned numbered lists, with number buttons",
+  "🔎 Procurar compromisso": "🔎 Search appointments", "Procurar compromisso": "Search appointments", "Ex.: consulta, dentista, boleto": "E.g.: appointment, dentist, bill",
+  "Procura no título, local e observação, nos últimos 3 meses e nos próximos 12 meses.": "Searches title, location and notes, in the last 3 months and the next 12 months.",
   // ---- avisos ----
   "Avisos": "Alerts", "Lembretes da agenda mesmo com o app fechado.": "Calendar reminders even with the app closed.",
   "📱 Notificação neste aparelho": "📱 Notifications on this device", "✈️ Telegram": "✈️ Telegram", "Ativar": "Turn on", "Desligar": "Turn off", "Conectar": "Connect",

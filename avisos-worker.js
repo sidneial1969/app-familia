@@ -43,7 +43,8 @@ export default {
         await tg(env, "setMyCommands", { commands: [
           { command: "hoje", description: "Compromissos de hoje / Today's appointments" },
           { command: "amanha", description: "Compromissos de amanhã / Tomorrow" },
-          { command: "proximos", description: "Próximos 7 dias / Next 7 days" },
+          { command: "proximos", description: "Próximos dias, meses / Upcoming" },
+          { command: "buscar", description: "Procurar compromisso / Search" },
           { command: "lista", description: "Lista de compras / Shopping list" },
           { command: "estoque", description: "O que está acabando / Running low" },
         ] });
@@ -274,24 +275,24 @@ async function tick(env) {
 const T = {
   pt: { today: "hoje", tomorrow: "amanhã", allday: "dia inteiro", at: "às", done: "✅ Cumprido", h1: "⏰ +1 hora", d1: "📅 Amanhã", open: "Abrir o app",
     doneBy: (n) => `✅ Cumprido por ${n}`, postponed: (w) => `⏰ Adiado para ${w}`, already: "Esse compromisso já tinha sido alterado.",
-    linked: (n) => `✅ Pronto, ${n}! Este Telegram está ligado ao App Família.\n\nVocê vai receber aqui os lembretes da agenda, com botões para marcar como cumprido ou adiar, e um resumo do dia de manhã (o horário você escolhe no app: Família → 🔔 Avisos).\n\nComandos: /hoje /amanha /lista /estoque`,
+    linked: (n) => `✅ Pronto, ${n}! Este Telegram está ligado ao App Família.\n\nVocê vai receber aqui os lembretes da agenda, com botões para marcar como cumprido ou adiar, e um resumo do dia de manhã (o horário você escolhe no app: Família → 🔔 Avisos).\n\nComandos: /hoje /amanha /proximos /buscar /lista /estoque`,
     notLinked: "Olá! Para receber os lembretes, abra o App Família → aba Família → 🔔 Avisos → Conectar Telegram.",
     badLink: "Este link de conexão não vale mais. Gere um novo no App Família (Família → 🔔 Avisos → Conectar Telegram).",
     dailyHead: (d) => `☀️ <b>Bom dia! Resumo de ${d}</b>`, noEvents: "Nenhum compromisso hoje.", events: "📅 <b>Compromissos</b>",
     low: (n) => `📦 ${n} ${n === 1 ? "item acabando" : "itens acabando"} no estoque`, shop: (n) => `🛒 ${n} ${n === 1 ? "item" : "itens"} na lista de compras`,
     test: "🔔 <b>Aviso de teste</b>\nSe você está vendo isto, os lembretes do App Família vão chegar aqui. 👍", testPush: "Os lembretes do App Família vão chegar neste aparelho.",
     listHead: "🛒 <b>Lista de compras</b>", listEmpty: "Nada pendente na lista de compras.", lowHead: "📦 <b>Acabando no estoque</b>", lowEmpty: "Nada acabando no estoque. 👍",
-    dayHead: (d) => `📅 <b>${d}</b>`, unknown: "Comandos: /hoje /amanha /lista /estoque" },
+    dayHead: (d) => `📅 <b>${d}</b>`, unknown: "Comandos: /hoje /amanha /proximos /buscar /lista /estoque" },
   en: { today: "today", tomorrow: "tomorrow", allday: "all day", at: "at", done: "✅ Done", h1: "⏰ +1 hour", d1: "📅 Tomorrow", open: "Open the app",
     doneBy: (n) => `✅ Done by ${n}`, postponed: (w) => `⏰ Postponed to ${w}`, already: "This appointment had already been changed.",
-    linked: (n) => `✅ All set, ${n}! This Telegram is linked to the Family App.\n\nYou'll get calendar reminders here, with buttons to mark them done or postpone, and a morning daily summary (choose the time in the app: Family → 🔔 Alerts).\n\nCommands: /hoje (today) /amanha (tomorrow) /lista (list) /estoque (pantry)`,
+    linked: (n) => `✅ All set, ${n}! This Telegram is linked to the Family App.\n\nYou'll get calendar reminders here, with buttons to mark them done or postpone, and a morning daily summary (choose the time in the app: Family → 🔔 Alerts).\n\nCommands: /hoje (today) /amanha (tomorrow) /proximos (upcoming) /buscar (search) /lista (list) /estoque (pantry)`,
     notLinked: "Hi! To get reminders, open the Family App → Family tab → 🔔 Alerts → Connect Telegram.",
     badLink: "This connection link is no longer valid. Create a new one in the Family App (Family → 🔔 Alerts → Connect Telegram).",
     dailyHead: (d) => `☀️ <b>Good morning! Summary for ${d}</b>`, noEvents: "No appointments today.", events: "📅 <b>Appointments</b>",
     low: (n) => `📦 ${n} ${n === 1 ? "item" : "items"} running low in the pantry`, shop: (n) => `🛒 ${n} ${n === 1 ? "item" : "items"} on the shopping list`,
     test: "🔔 <b>Test alert</b>\nIf you can see this, Family App reminders will arrive here. 👍", testPush: "Family App reminders will arrive on this device.",
     listHead: "🛒 <b>Shopping list</b>", listEmpty: "Nothing pending on the shopping list.", lowHead: "📦 <b>Running low</b>", lowEmpty: "Nothing running low. 👍",
-    dayHead: (d) => `📅 <b>${d}</b>`, unknown: "Commands: /hoje (today) /amanha (tomorrow) /lista (list) /estoque (pantry)" },
+    dayHead: (d) => `📅 <b>${d}</b>`, unknown: "Commands: /hoje (today) /amanha (tomorrow) /proximos (upcoming) /buscar (search) /lista (list) /estoque (pantry)" },
 };
 const L = (u) => T[u?.lang === "en" ? "en" : "pt"];
 const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -348,11 +349,21 @@ async function tgUpdate(env, upd) {
   const cmd = text.toLowerCase().split(/[\s@]/)[0];
   if (!cmd.startsWith("/")) {
     const pend = await env.AVISOS.get("edit:" + chat, "json");
+    if (pend?.f === "search") { await env.AVISOS.delete("edit:" + chat); await env.AVISOS.put("q:" + chat, text.slice(0, 80), { expirationTtl: 86400 }); return tgRange(env, u, { query: text.slice(0, 80) }); }
     if (pend) return applyEdit(env, u, pend, text);
   } else await env.AVISOS.delete("edit:" + chat).catch(() => {});
   if (cmd === "/hoje" || cmd === "/today") return tgDay(env, u, 0);
   if (cmd === "/amanha" || cmd === "/amanhã" || cmd === "/tomorrow") return tgDay(env, u, 1);
-  if (cmd === "/proximos" || cmd === "/próximos" || cmd === "/next") return tgDay(env, u, 0, 7);
+  if (cmd === "/proximos" || cmd === "/próximos" || cmd === "/next") return tgRange(env, u, { days: 7 });
+  if (cmd === "/buscar" || cmd === "/search" || cmd === "/procurar") {
+    const q = text.replace(/^\/\S+\s*/, "").trim();
+    if (!q) {
+      await env.AVISOS.put("edit:" + chat, JSON.stringify({ f: "search" }), { expirationTtl: 900 });
+      return tg(env, "sendMessage", { chat_id: chat, text: u.lang === "en" ? "🔎 What are you looking for? (e.g. appointment, dentist, bill)" : "🔎 O que você procura? (ex.: consulta, dentista, boleto)", reply_markup: { force_reply: true } });
+    }
+    await env.AVISOS.put("q:" + chat, q.slice(0, 80), { expirationTtl: 86400 });
+    return tgRange(env, u, { query: q });
+  }
   if (cmd === "/lista" || cmd === "/list") return tgList(env, u);
   if (cmd === "/estoque" || cmd === "/pantry") return tgLow(env, u);
   return tg(env, "sendMessage", { chat_id: chat, text: L(u).unknown });
@@ -372,7 +383,7 @@ async function eventsFor(env, uid, from, to) {
       const rec = isRec(e);
       if (!rec && e.repeat && e.repeat !== "none") continue;
       for (const day of rec ? occurrences(e, from, to) : [e.date]) {
-        out.push({ c: g.id, e: e.id, d: day, t: e.title || "", s: e.allDay ? "" : e.start || "", en: e.allDay ? "" : e.end || "", l: e.location || "", n: e.notes || "",
+        out.push({ c: g.id, e: e.id, d: day, t: e.title || "", s: e.allDay ? "" : e.start || "", en: e.allDay ? "" : e.end || "", l: e.location || "", n: e.notes || "", rp: e.repeat, iv: Math.max(1, Number(e.interval) || 1),
           cal: g.name || "", rec, tz: e.tz || DEF_TZ, done: rec ? (e.doneDates || []).includes(day) : !!e.done, ro: g.roles?.[uid] === "viewer" });
       }
     }
@@ -383,21 +394,79 @@ const dLong = (u, day) => parseU(day).toLocaleDateString(u.lang === "en" ? "en-U
 const dShort = (u, day) => parseU(day).toLocaleDateString(u.lang === "en" ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" });
 const numRows = (btns, per = 5) => { const r = []; for (let i = 0; i < btns.length; i += per) r.push(btns.slice(i, i + per)); return r; };
 const evId = (x) => `${x.c}|${x.e}|${x.d.replace(/-/g, "")}`;
-async function tgDay(env, u, offset, span = 1) {
-  const t = L(u), tz = u.tz || DEF_TZ;
-  const from = localYmd(Date.now() + offset * 86400000, tz), to = ymdU(addDaysU(parseU(from), span - 1));
-  const list = (await eventsFor(env, u.uid, from, to)).slice(0, 40);
-  const head = span > 1 ? (u.lang === "en" ? "📅 <b>Next 7 days</b>" : "📅 <b>Próximos 7 dias</b>") : t.dayHead(dLong(u, from));
-  const lines = []; let lastDay = "";
-  list.forEach((x, i) => {
-    if (span > 1 && x.d !== lastDay) { lines.push("\n<b>" + esc(dLong(u, x.d)) + "</b>"); lastDay = x.d; }
-    const body = `${x.s ? "<b>" + x.s + "</b> " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>`;
-    lines.push(`${i + 1}. ${x.done ? "✅ <s>" + body + "</s>" : "▫️ " + body}`);
+// Lista de compromissos de um período (ou de uma busca), com páginas e botões de período
+const PERIODS = [[7, "7 dias", "7 days"], [30, "30 dias", "30 days"], [90, "3 meses", "3 months"], [180, "6 meses", "6 months"], [365, "12 meses", "12 months"]];
+const PAGE = 40;
+const normTxt = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function repShort(u, x) {
+  const en = u.lang === "en", d = parseU(x.d), iv = x.iv || 1;
+  if (x.rp === "daily") return iv > 1 ? (en ? `every ${iv} days` : `a cada ${iv} dias`) : (en ? "every day" : "todo dia");
+  if (x.rp === "weekly") { const w = d.toLocaleDateString(en ? "en-US" : "pt-BR", { timeZone: "UTC", weekday: "long" }); return iv > 1 ? (en ? `every ${iv} weeks (${w})` : `a cada ${iv} semanas (${w})`) : (en ? `every ${w}` : `toda ${w}`); }
+  if (x.rp === "monthly") return iv > 1 ? (en ? `every ${iv} months, day ${d.getUTCDate()}` : `a cada ${iv} meses, dia ${d.getUTCDate()}`) : (en ? `every month, day ${d.getUTCDate()}` : `todo mês, dia ${d.getUTCDate()}`);
+  const dm = d.toLocaleDateString(en ? "en-US" : "pt-BR", { timeZone: "UTC", day: "numeric", month: "long" });
+  return iv > 1 ? (en ? `every ${iv} years, ${dm}` : `a cada ${iv} anos, ${dm}`) : (en ? `every year, ${dm}` : `todo ano, ${dm}`);
+}
+// mode: "p" = período de N dias a partir de hoje; "q" = busca (texto guardado no KV)
+async function tgRange(env, u, { days = 7, page = 0, query = "", edit = null } = {}) {
+  const t = L(u), en = u.lang === "en", tz = u.tz || DEF_TZ, today = localYmd(Date.now(), tz);
+  const search = !!query;
+  const from = search ? ymdU(addDaysU(parseU(today), -90)) : today;
+  const to = ymdU(addDaysU(parseU(today), (search ? 365 : days) - 1));
+  let list = await eventsFor(env, u.uid, from, to);
+  if (search) { const q = normTxt(query).split(/\s+/).filter(Boolean); list = list.filter((x) => { const h = normTxt(x.t + " " + x.l + " " + x.n + " " + x.cal); return q.every((w) => h.includes(w)); }); }
+  // Em períodos longos (e na busca), o compromisso que se repete aparece uma vez só, com a próxima data
+  const collapse = search || days > 31;
+  if (collapse) {
+    const seen = new Map(), out = [];
+    for (const x of list) {
+      if (!x.rec) { out.push(x); continue; }
+      const k = x.c + "/" + x.e, cur = seen.get(k);
+      if (!cur) { const y = { ...x, n_occ: 1 }; seen.set(k, y); out.push(y); continue; }
+      cur.n_occ++;
+      if (cur.d < today && x.d >= today) Object.assign(cur, { d: x.d, done: x.done });
+    }
+    list = out.sort((a, b) => (a.d + (a.s || "00")).localeCompare(b.d + (b.s || "00")));
+  }
+  const total = list.length, pages = Math.max(1, Math.ceil(total / PAGE));
+  page = Math.min(Math.max(0, page), pages - 1);
+  const shown = list.slice(page * PAGE, page * PAGE + PAGE);
+  const label = PERIODS.find((p) => p[0] === days) || PERIODS[0];
+  const head = search ? (en ? `🔎 <b>Search: “${esc(query)}”</b>\n<i>last 3 months and next 12 months · ${total} found</i>` : `🔎 <b>Busca: “${esc(query)}”</b>\n<i>últimos 3 meses e próximos 12 meses · ${total} encontrado(s)</i>`)
+    : days === 1 ? t.dayHead(dLong(u, from)) : (en ? `📅 <b>Next ${label[2]}</b>` : `📅 <b>Próximos ${label[1]}</b>`) + (total ? ` <i>· ${total}</i>` : "");
+  const lines = []; let lastKey = "";
+  shown.forEach((x, i) => {
+    const n = page * PAGE + i + 1;
+    const key = collapse ? x.d.slice(0, 7) : x.d;
+    if (days > 1 || search) if (key !== lastKey) {
+      lastKey = key;
+      const lbl = collapse ? parseU(x.d).toLocaleDateString(en ? "en-US" : "pt-BR", { timeZone: "UTC", month: "long", year: "numeric" }) : dLong(u, x.d);
+      lines.push("\n<b>" + esc(lbl.charAt(0).toUpperCase() + lbl.slice(1)) + "</b>");
+    }
+    const when = collapse ? dShort(u, x.d) + (x.s ? " " + x.s : "") : x.s;
+    const body = `${when ? "<b>" + when + "</b> " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>${collapse && x.rec ? ` <i>· 🔁 ${esc(repShort(u, x))}</i>` : ""}`;
+    lines.push(`${n}. ${x.done ? "✅ <s>" + body + "</s>" : (x.d < today ? "⏳ " : "▫️ ") + body}`);
   });
+  const hint = total ? (en ? "\n\n👇 Tap the number to mark done, postpone or edit." : "\n\n👇 Toque no número para marcar cumprido, adiar ou editar.") : "\n" + (search ? (en ? "Nothing found." : "Nada encontrado.") : t.noEvents);
+  const rows = numRows(shown.map((x, i) => ({ text: (x.done ? "✅" : "") + (page * PAGE + i + 1), callback_data: "o|" + evId(x) })));
+  const nav = (pg) => (search ? `q|${pg}` : `p|${days}|${pg}`);
+  if (pages > 1) rows.push([...(page > 0 ? [{ text: en ? "◀️ Previous" : "◀️ Anteriores", callback_data: nav(page - 1) }] : []), { text: `${page + 1}/${pages}`, callback_data: nav(page) }, ...(page < pages - 1 ? [{ text: en ? "Next ▶️" : "Próximos ▶️", callback_data: nav(page + 1) }] : [])]);
+  if (!search && days !== 1) rows.push(PERIODS.map(([d, pt, e2]) => ({ text: (d === days ? "• " : "") + (en ? e2 : pt), callback_data: `p|${d}|0` })));
+  rows.push([{ text: "📱 " + t.open, url: APP_URL }]);
+  let text = head + "\n" + lines.join("\n") + hint;
+  if (text.length > 4000) text = text.slice(0, 3990) + "…";
+  const body = { chat_id: u.tg, parse_mode: "HTML", text, reply_markup: { inline_keyboard: rows } };
+  return edit ? tg(env, "editMessageText", { ...body, chat_id: edit.chat, message_id: edit.id }) : tg(env, "sendMessage", body);
+}
+const tgDay = (env, u, offset, span = 1) => offset === 0 && span > 1 ? tgRange(env, u, { days: span }) : tgDayOne(env, u, offset);
+async function tgDayOne(env, u, offset) {
+  const t = L(u), tz = u.tz || DEF_TZ;
+  const from = localYmd(Date.now() + offset * 86400000, tz);
+  const list = (await eventsFor(env, u.uid, from, from)).slice(0, 40);
+  const lines = list.map((x, i) => { const body = `${x.s ? "<b>" + x.s + "</b> " : ""}${esc(x.t)} <i>· ${esc(x.cal)}</i>`; return `${i + 1}. ${x.done ? "✅ <s>" + body + "</s>" : "▫️ " + body}`; });
   const hint = list.length ? (u.lang === "en" ? "\n\n👇 Tap the number to mark done, postpone or edit." : "\n\n👇 Toque no número para marcar cumprido, adiar ou editar.") : "\n" + t.noEvents;
   const rows = numRows(list.map((x, i) => ({ text: (x.done ? "✅" : "") + (i + 1), callback_data: "o|" + evId(x) })));
-  rows.push([{ text: "📱 " + t.open, url: APP_URL }]);
-  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: head + "\n" + lines.join("\n") + hint, reply_markup: { inline_keyboard: rows } });
+  rows.push([{ text: "📅 " + (u.lang === "en" ? "Next days" : "Próximos dias"), callback_data: "p|7|0" }, { text: "📱 " + t.open, url: APP_URL }]);
+  return tg(env, "sendMessage", { chat_id: u.tg, parse_mode: "HTML", text: t.dayHead(dLong(u, from)) + "\n" + lines.join("\n") + hint, reply_markup: { inline_keyboard: rows } });
 }
 // Cartão de um compromisso com as ações
 async function evCardMsg(env, u, c, e, day) {
@@ -577,6 +646,13 @@ async function tgCallback(env, cq) {
   const u = await userByChat(env, cq.message.chat.id);
   if (!u) return tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "?" });
   if (a === "b" || a === "r") return tgItem(env, cq, u, a, c, e, d8);
+  if (a === "p" || a === "q") {
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+    const edit = { chat: cq.message.chat.id, id: cq.message.message_id };
+    if (a === "p") return tgRange(env, u, { days: Number(c) || 7, page: Number(e) || 0, edit });
+    const q = await env.AVISOS.get("q:" + cq.message.chat.id);
+    return q ? tgRange(env, u, { query: q, page: Number(c) || 0, edit }) : null;
+  }
   const en = u.lang === "en";
   if (a === "o" || a === "x") {
     const day = `${d8.slice(0, 4)}-${d8.slice(4, 6)}-${d8.slice(6, 8)}`;

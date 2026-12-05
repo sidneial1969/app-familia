@@ -365,6 +365,7 @@
       <div class="card">
         <div class="cal-head">
           <h2 id="monthTitle"></h2>
+          <button class="icon-btn" id="evSearchBtn" title="Procurar compromisso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
           <button class="btn small" id="todayBtn">Hoje</button>
           <button class="icon-btn" id="prevM" title="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
           <button class="icon-btn" id="nextM" title="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button>
@@ -514,7 +515,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
-import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1190";
+import { EN, EN_RX, WEEKDAYS_EN } from "./i18n.js?v=1200";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
@@ -565,10 +566,16 @@ if (LANG === "en") {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.19.0";
-const APP_BUILD = "04/12/2026 22:25";
+const APP_VERSION = "1.20.0";
+const APP_BUILD = "04/12/2026 22:34";
 const CHANGELOG = [
-  { v: "1.19.0", d: APP_BUILD, items: [
+  { v: "1.20.0", d: APP_BUILD, items: [
+    "🔎 Procurar compromisso na Agenda (lupa no topo): busca no título, local e observação, dos últimos 3 meses aos próximos 12",
+    "Telegram /proximos: botões 7 dias, 30 dias, 3 meses, 6 meses e 12 meses, com páginas; compromisso que se repete aparece uma vez só nos períodos longos",
+    "Telegram /buscar: procura um compromisso (ex.: /buscar consulta)",
+    "Telegram: listas alinhadas à esquerda e numeradas, com botões de número",
+  ] },
+  { v: "1.19.0", d: "04/12/2026 22:25", items: [
     "Telegram: /hoje, /amanha e o novo /proximos (7 dias) com um botão por compromisso: ✅ Cumprido (até para compromisso futuro), ↩️ Desfazer, ⏰ Adiar e ✏️ Editar",
     "Telegram: editar título, data, horário, local ou observação mandando o novo valor; o app atualiza na hora para todos",
     "Telegram /lista: ordenar por A→Z, Z→A, loja ou recentes, e filtrar por país 🇧🇷/🇺🇸",
@@ -1312,7 +1319,8 @@ function ghostsFor(list) {
     .map((e) => ({ ...e, date: e.postponedFrom, _ghost: true, _to: e.date }));
 }
 function findEv(cid, eid) {
-  return (S.recur[cid] || []).find((x) => x.id === eid) || (S.events[cid] || []).find((x) => x.id === eid) || (S.upcoming[cid] || []).find((x) => x.id === eid);
+  return (S.recur[cid] || []).find((x) => x.id === eid) || (S.events[cid] || []).find((x) => x.id === eid) || (S.upcoming[cid] || []).find((x) => x.id === eid)
+    || (S.searchPool || []).find((x) => x.calId === cid && x.id === eid);
 }
 async function toggleEvDone(key) {
   const [cid, eid, day] = key.split("/");
@@ -1462,6 +1470,59 @@ $("prevM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.g
 $("nextM").onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + 1, 1); subscribeEvents(); renderAgenda(); };
 $("todayBtn").onclick = () => { const t = new Date(); S.month = new Date(t.getFullYear(), t.getMonth(), 1); S.selDay = ymd(t); subscribeEvents(); renderAgenda(); };
 $("addDayBtn").onclick = () => eventModal(null);
+// ---------- Procurar compromisso (últimos 3 meses e próximos 12 meses) ----------
+const normQ = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+$("evSearchBtn").onclick = () => {
+  const today = new Date(), from = ymd(addDays(today, -90)), to = ymd(addDays(today, 365)), tdy = ymd(today);
+  let pool = null;
+  const load = async () => {
+    const out = [];
+    for (const c of calendars().filter((x) => !x._pending)) {
+      try {
+        const snap = await getDocs(query(collection(db, "groups", c.id, "events"), where("date", ">=", from), where("date", "<=", to)));
+        snap.docs.forEach((d) => { const e = { id: d.id, calId: c.id, ...d.data() }; if (!isRec(e)) out.push({ ...e, calName: c.name, color: c.color }); });
+      } catch (e) { console.warn(e); }
+      for (const ser of S.recur[c.id] || []) {
+        const occ = occurrences(ser, from, to); if (!occ.length) continue;
+        const next = occ.find((o) => o.date >= tdy) || occ[occ.length - 1];
+        out.push({ ...next, calName: c.name, color: c.color, _count: occ.length });
+      }
+    }
+    return out.sort(evSort);
+  };
+  openModal(`<h3>🔎 Procurar compromisso</h3>
+    <input type="search" id="esQ" placeholder="Ex.: consulta, dentista, boleto" autocomplete="off">
+    <p class="muted small" style="margin:6px 0 10px">Procura no título, local e observação, nos últimos 3 meses e nos próximos 12 meses.</p>
+    <div id="esRes" style="max-height:55vh;overflow:auto"></div>
+    <div class="actions"><button class="btn ghost" id="esC">Fechar</button></div>`, (m, close) => {
+    m.querySelector("#esC").onclick = close;
+    const inp = m.querySelector("#esQ"), res = m.querySelector("#esRes");
+    const render = () => {
+      const q = normQ(inp.value.trim()).split(/\s+/).filter(Boolean);
+      if (!pool) { res.innerHTML = `<div class="muted small">Carregando…</div>`; return; }
+      if (!q.length) { res.innerHTML = ""; return; }
+      const hits = pool.filter((e) => { const h = normQ([e.title, e.location, e.notes, e.calName].join(" ")); return q.every((w) => h.includes(w)); });
+      let last = "";
+      res.innerHTML = hits.length ? hits.slice(0, 120).map((e) => {
+        const mk = e.date.slice(0, 7), head = mk !== last ? (last = mk, `<div class="muted small" style="margin:12px 0 4px;font-weight:700;text-transform:capitalize">${parseYmd(e.date).toLocaleDateString(LOC, { month: "long", year: "numeric" })}</div>`) : "";
+        return head + evCard({ ...e, color: e.color }, true).replace('class="ev', `data-es="1" class="ev`) + (e._count ? `<div class="muted small" style="margin:-6px 0 8px 12px">🔁 ${esc(repeatText(e))}</div>` : "");
+      }).join("") : `<div class="muted small">Nada encontrado.</div>`;
+      res.querySelectorAll("[data-done]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); toggleEvDone(b.dataset.done); close(); });
+      res.querySelectorAll("[data-post]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); close(); postponeModal(b.dataset.post); });
+      res.querySelectorAll("[data-ev]").forEach((el) => el.onclick = () => {
+        const [cid, eid, day] = el.dataset.ev.split("/");
+        const ser = (S.recur[cid] || []).find((x) => x.id === eid);
+        const ev = ser || pool.find((x) => x.calId === cid && x.id === eid);
+        close();
+        if (ser) eventModal(ser, day); else if (ev) eventModal(ev);
+      });
+    };
+    inp.addEventListener("input", render);
+    setTimeout(() => inp.focus(), 50);
+    load().then((x) => { pool = x; S.searchPool = x; render(); });
+    render();
+  });
+};
 $("btnExport").onclick = () => exportModal();
 $("btnSync").onclick = () => syncPicker();
 
