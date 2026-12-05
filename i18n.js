@@ -346,12 +346,15 @@ export const EN = {
   "Idioma: inglês ou português, escolha em Família → Aparência (automático pelo aparelho)": "Language: English or Portuguese, choose in Family → Appearance (automatic by device)",
   "Datas, números e dias da semana no formato do idioma escolhido": "Dates, numbers and weekdays in the chosen language's format",
   "Tutorial em inglês e em português": "Tutorial in English and Portuguese",
+  "🗑️ Excluir lista": "🗑️ Delete list", "🗑️ Excluir agenda": "🗑️ Delete calendar", "· atualizado em": "· updated", "· publicada em": "· published",
+  "0,00": "0.00", "Endereço:": "Address:", "comprados": "bought",
 };
 
 // Trechos com números ou nomes no meio (aplicados com expressão regular)
 export const EN_RX = [
-  [/^(\d+) de (\d+)$/, "$1 of $2"],
-  [/^(\d+) itens$/, "$1 items"], [/^(\d+) item$/, "$1 item"],
+  [/^(\d+) de (\d+)$/, "$1 of $2"], [/^(\d+) de (\d+) comprados$/, "$1 of $2 bought"],
+  [/\b(\d+) itens\b/g, "$1 items"], [/^(\d+) item$/, "$1 item"],
+  [/cumprido por (.+)$/, "done by $1"], [/\bcomprado por (.+)$/, "bought by $1"],
   [/^Criado por (.+)$/, "Created by $1"],
   [/^cumprido por (.+)$/, "done by $1"],
   [/^A cada (\d+) dias$/, "Every $1 days"], [/^A cada (\d+) semanas \((.+)\)$/, "Every $1 weeks ($2)"],

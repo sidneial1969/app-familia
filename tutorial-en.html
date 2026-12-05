@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How to use the Family App</title>
+<link rel="icon" href="icones/favicon-32.png">
+<script>
+  (function () {
+    var t = localStorage.getItem("af_theme") || "auto";
+    var dark = t === "dark" || (t === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
+<style>
+  :root, [data-theme="light"] {
+    --bg: #f4f5f9; --bg2: #eceef5; --card: #ffffff; --ink: #171a2b; --ink2: #3b4054; --muted: #6c7184; --line: #e6e8f0;
+    --brand: #5b63e6; --brand2: #8b5cf6; --soft: #eef0fe; --soft-ink: #4950d6;
+    --ok: #16a06a; --warn: #d98a06; --danger: #e0473f;
+    --shadow: 0 1px 2px rgba(23,26,43,.04), 0 4px 16px rgba(23,26,43,.06);
+  }
+  [data-theme="dark"] {
+    --bg: #0d0f15; --bg2: #151823; --card: #171a24; --ink: #eceef6; --ink2: #c7cbdb; --muted: #8e94a8; --line: #252a37;
+    --brand: #7c84ff; --brand2: #a78bfa; --soft: #1f2340; --soft-ink: #a9aeff;
+    --ok: #34c88a; --warn: #f0b23a; --danger: #ff6b63;
+    --shadow: 0 1px 2px rgba(0,0,0,.3);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .top-in { max-width: 760px; margin: 0 auto; padding: 12px 18px; display: flex; align-items: center; gap: 12px; }
+  .top-in h1 { font-size: 19px; margin: 0; flex: 1; }
+  .lang { text-decoration: none; color: var(--ink2); font-weight: 700; font-size: 14px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); white-space: nowrap; }
+  .back { text-decoration: none; background: var(--soft); color: var(--soft-ink); font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 18px 18px 60px; }
+  .hero { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; border-radius: 22px; padding: 22px; margin-bottom: 18px; }
+  .hero h2 { margin: 0 0 6px; font-size: 24px; }
+  .hero p { margin: 0; opacity: .92; }
+  nav.toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 26px; }
+  nav.toc a { text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; font-weight: 650; font-size: 15px; box-shadow: var(--shadow); }
+  nav.toc a span { display: block; font-size: 22px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; margin-bottom: 20px; box-shadow: var(--shadow); scroll-margin-top: 70px; }
+  section > h2 { margin: 0 0 4px; font-size: 22px; }
+  section > .sub { color: var(--muted); margin: 0 0 14px; }
+  h3 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { color: var(--ink2); }
+  ol, ul { padding-left: 22px; margin: 6px 0; }
+  li { margin: 4px 0; }
+  b { color: var(--ink); }
+  figure { margin: 14px 0; text-align: center; }
+  figure img { max-width: 100%; width: 420px; border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shadow); cursor: zoom-in; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .tip { background: var(--soft); color: var(--ink2); border-radius: 14px; padding: 12px 14px; margin: 12px 0; font-size: 15px; }
+  .tip b { color: var(--soft-ink); }
+  .cores { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0; }
+  .cores span { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+  .cores i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; cursor: zoom-out; }
+  .zoom img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 30px; }
+  .top-link { display: block; text-align: right; font-size: 13px; margin-top: 10px; color: var(--soft-ink); }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in"><h1>📖 How to use the Family App</h1><a class="lang" href="tutorial.html">🇧🇷 Português</a><a class="back" href="./">← Back</a></div></header>
+<main>
+  <div class="hero">
+    <h2>Welcome to the Family App</h2>
+    <p>Calendar, shopping list and home pantry, all shared with your family. Pick a section below for the step by step.</p>
+  </div>
+
+  <nav class="toc">
+    <a href="#start"><span>🚀</span>Getting started</a>
+    <a href="#calendar"><span>📅</span>Calendar</a>
+    <a href="#shopping"><span>🛒</span>Shopping</a>
+    <a href="#pantry"><span>📦</span>Pantry</a>
+    <a href="#family"><span>👨‍👩‍👧</span>Family and invitations</a>
+    <a href="#sync"><span>🔄</span>iPhone and Google</a>
+    <a href="#country"><span>🌎</span>Brazil and USA</a>
+    <a href="#language"><span>🌐</span>Language</a>
+    <a href="#admin"><span>🛡️</span>Administrator</a>
+  </nav>
+
+  <section id="start">
+    <h2>🚀 Getting started</h2>
+    <p class="sub">Sign in, install on your phone and get to know the tabs.</p>
+    <h3>1. Sign in or create an account</h3>
+    <ol>
+      <li>Open the app link: <b>sidneial1969.github.io/app-familia</b>.</li>
+      <li>Tap <b>Sign in with Google</b>, or use any email (Yahoo, Hotmail, iCloud…) with <b>Create account</b>.</li>
+      <li>If you got an <b>invite link</b> on WhatsApp, open it: you go straight into the family calendar or list.</li>
+    </ol>
+    <h3>2. Install it as an app</h3>
+    <ul>
+      <li><b>iPhone:</b> open the link in <b>Safari</b> → <b>Share</b> button (square with an up arrow) → <b>Add to Home Screen</b> → <b>Add</b>.</li>
+      <li><b>Android:</b> open it in <b>Chrome</b> → menu <b>⋮</b> → <b>Install app</b> (or “Add to Home screen”).</li>
+    </ul>
+    <p>The <b>Family</b> tab has <b>Install on iPhone</b> and <b>Install on Android</b> buttons with these steps.</p>
+    <h3>3. The app's tabs</h3>
+    <p>At the bottom: <b>📅 Calendar</b>, <b>🛒 Shopping</b>, <b>📦 Pantry</b>, <b>👨‍👩‍👧 Family</b> and, for the administrator, <b>🛡️ Admin</b>. At the top, next to the title, are the calendars or lists you belong to: tap to show or hide them.</p>
+    <div class="tip">💡 At the top: <b>?</b> opens this guide, the <b>flag</b> chooses the country (Brazil or USA) and the last button switches the theme: <b>light</b>, <b>dark</b> or <b>automatic</b> (follows the phone).</div>
+  </section>
+
+  <section id="calendar">
+    <h2>📅 Calendar</h2>
+    <p class="sub">Family appointments, with reminders, repeats, done and postpone.</p>
+    <figure><img src="tutorial/01-agenda.jpg" alt="Calendar screen" loading="lazy"><figcaption>Calendar: month view, the day's appointments and the next 30 days (screenshot in Portuguese)</figcaption></figure>
+    <h3>See your appointments</h3>
+    <ul>
+      <li>Tap a <b>day</b> to see what's scheduled. Dots under the number show there are appointments.</li>
+      <li>Use <b>‹ ›</b> to change the month and <b>Today</b> to go back to today.</li>
+      <li>Further down you'll see the <b>Next 30 days</b>.</li>
+    </ul>
+    <h3>Appointment colors</h3>
+    <div class="cores"><span><i style="background:#22c55e"></i><b>Green</b>: done</span><span><i style="background:#eab308"></i><b>Yellow</b>: postponed</span><span><i style="background:#ef4444"></i><b>Red</b>: past and not done</span></div>
+    <p>Future appointments use the calendar's color.</p>
+    <h3>Create an appointment</h3>
+    <ol>
+      <li>Tap <b>+ Event</b> (or the purple <b>+</b> button).</li>
+      <li>Fill in the <b>Title</b>, choose the <b>Calendar</b> and the <b>Date</b>.</li>
+      <li>Check <b>All day</b> or set <b>Start</b> and <b>End</b>.</li>
+      <li>In <b>Repeat</b>, choose whether it repeats (every day, week, month, year…) and until when. Great for bills and installments.</li>
+      <li>Choose the <b>Reminder</b> (e.g. 30 min before) and tap <b>Save</b>.</li>
+    </ol>
+    <figure><img src="tutorial/02-evento.jpg" alt="New event" loading="lazy"><figcaption>New appointment window</figcaption></figure>
+    <div class="tip">🔔 To get reminders on your phone, tap the <b>bell</b> at the top and allow notifications.</div>
+    <h3>✓ Mark as done</h3>
+    <p>Tap the <b>○ circle</b> on the right of the appointment. It turns green ✓, the title is crossed out and it shows who marked it. Tap again to undo. Done appointments don't send reminders.</p>
+    <h3>⏰ Postpone</h3>
+    <p>Tap <b>⏰ Postpone</b> under the circle and choose: <b>1 hour later</b>, <b>tomorrow</b>, <b>day after tomorrow</b>, <b>in 1 week</b> or another date and time.</p>
+    <figure><img src="tutorial/03-adiar.jpg" alt="Postpone" loading="lazy"><figcaption>Postpone options</figcaption></figure>
+    <ul>
+      <li>The original day shows “<b>↪️ postponed to…</b>” in yellow.</li>
+      <li>For a repeating appointment, only that day is postponed; the other repetitions stay the same.</li>
+    </ul>
+    <h3>Edit or delete</h3>
+    <p>Tap the appointment to open it. Change it and tap <b>Save</b>, or <b>Delete</b>. For a repeating appointment you choose: only that day, from this day on, or all repetitions.</p>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <section id="shopping">
+    <h2>🛒 Shopping</h2>
+    <p class="sub">Shared shopping list, with photo, barcode and prices.</p>
+    <figure><img src="tutorial/04-compras.jpg" alt="Shopping list" loading="lazy"><figcaption>Shopping list: what's left to buy and what's already bought</figcaption></figure>
+    <h3>Add items</h3>
+    <ul>
+      <li>Type the name in <b>Add item to the list…</b> and tap <b>+</b>.</li>
+      <li>Or tap <b>📦 Pantry items</b>: everything you have at home shows up. Check the products, adjust the quantity with <b>−</b> and <b>+</b> and tap <b>Add</b>. The <b>Check the ones running low</b> shortcut selects everything that's almost out. You can search and sort (A→Z, Z→A, running low first, lowest quantity or location).</li>
+      <li>Or tap the <b>barcode</b> icon to scan the package: the app looks up the product name and photo by itself.</li>
+      <li>If the code isn't recognized, use <b>🤖 Identify by package photo</b>: AI figures out name, brand and size.</li>
+    </ul>
+    <h3>At the store</h3>
+    <ol>
+      <li>Tap the item's <b>circle</b> when it goes into the cart: it moves to <b>Bought</b>.</li>
+      <li>Add the <b>price</b> and <b>store</b> if you want; the purple card adds up the total <b>to buy</b> and <b>already bought</b>.</li>
+      <li>Everything you mark as bought <b>goes into the Pantry by itself</b>: it adds to the quantity if the product exists, or creates it if it's new. Unchecking takes it out again.</li>
+      <li>If the name is similar to a product already in the pantry (e.g. “Romaine lettuce” and “Lettuce”), the app <b>asks if it's the same</b>. Answer “same” and it merges both and remembers your answer next time.</li>
+      <li>If some bought items stayed out of the pantry (from older purchases), the <b>📦 Store in pantry (N)</b> button shows how many and adds them all.</li>
+    </ol>
+    <figure><img src="tutorial/05-item.jpg" alt="Edit item" loading="lazy"><figcaption>Item details: quantity, price, store, code, country and photo</figcaption></figure>
+    <h3>🧾 Scan the receipt</h3>
+    <ol>
+      <li>After shopping, tap <b>🧾 Scan receipt</b>.</li>
+      <li>Tap <b>📸 Receipt photo</b> and photograph the whole receipt, flat and well lit (or choose a photo from the gallery/WhatsApp).</li>
+      <li>On <b>Check the receipt</b>, review each item's name and amounts. Items that were on your list show <b>🛒 on list</b>.</li>
+      <li>For each item choose <b>Bought on list</b> and/or <b>Put in pantry</b> (all come checked for the pantry) and tap <b>Save</b>.</li>
+    </ol>
+    <p>Prices go to <b>Compare prices</b>, and the app learns: next time “BANANA PRATA KG” already becomes your “Banana”, and the store name is filled in.</p>
+    <h3>Other features</h3>
+    <ul>
+      <li><b>↕ Sort</b>: by name, recently added, most expensive, by store or by who added.</li>
+      <li><b>📊 Compare prices between stores</b>: shows where each product was cheapest in past purchases, with each store's flag.</li>
+    </ul>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <section id="pantry">
+    <h2>📦 Pantry</h2>
+    <p class="sub">What you have at home, with alerts for what's running low or expiring.</p>
+    <figure><img src="tutorial/06-estoque.jpg" alt="Pantry" loading="lazy"><figcaption>Pantry: total items, running low and expiring</figcaption></figure>
+    <h3>The numbers at the top</h3>
+    <ul>
+      <li><b>Items</b>: how many products are in the pantry.</li>
+      <li><b>Running low</b>: reached the minimum quantity (shown in orange). <b>They go to the shopping list by themselves.</b></li>
+      <li><b>Expiring</b>: expiration date is near.</li>
+    </ul>
+    <p>Tap the numbers or the <b>All / Running low / Expiring / location</b> filters to filter the list. Use <b>↕ Sort</b> to see by name, running low first, lowest quantity or location.</p>
+    <h3>Add stock and use up</h3>
+    <ul>
+      <li><b>📷 Scan code</b>: scan the package and choose <b>📦 Add to pantry (+)</b> or <b>📤 Use up from pantry (−)</b>. It's the fastest way.</li>
+      <li><b>✏️ Edit items</b>: shows <b>−</b> and <b>+</b> buttons on each item to adjust many quantities at once.</li>
+      <li><b>+ New</b>: adds a product you already have at home.</li>
+    </ul>
+    <figure><img src="tutorial/07-estoque-item.jpg" alt="Pantry item" loading="lazy"><figcaption>Pantry item: quantity, minimum alert, location and expiration</figcaption></figure>
+    <h3>Item details</h3>
+    <ul>
+      <li><b>Alert when it reaches</b>: minimum quantity. When it gets there, the item is “running low” and goes to the shopping list.</li>
+      <li><b>Location</b>: pantry, fridge, bathroom… becomes a filter on the screen.</li>
+      <li><b>Expiration</b> (optional): for the expiring alert.</li>
+      <li><b>Country</b>: 🇧🇷 Brazil and/or 🇺🇸 United States.</li>
+    </ul>
+    <div class="tip">🛒 No need to add what you bought by hand: once it's marked as bought on the list (or you scan the receipt), it's in the pantry.</div>
+    <div class="tip">🕘 At the bottom, <b>Movement history</b> shows who added or used up what, and when.</div>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <section id="family">
+    <h2>👨‍👩‍👧 Family and invitations</h2>
+    <p class="sub">Your account, who's in each calendar and list, and how to invite people.</p>
+    <figure><img src="tutorial/08-familia.jpg" alt="Family tab" loading="lazy"><figcaption>Family tab: account, appearance, language, install, app link and your calendars</figcaption></figure>
+    <h3>Who's in</h3>
+    <ul>
+      <li>Under each calendar or list there's a summary: “<b>✅ 2 members · ⏳ 1 pending invitation</b>”.</li>
+      <li><b>✅ member</b>: already in the group. <b>⏳ pending invitation</b>: invited but hasn't joined yet.</li>
+      <li>The owner can change each person's permission: <b>editor</b> (can change things) or <b>viewer</b> (view only), or <b>Remove</b>.</li>
+    </ul>
+    <h3>Invite someone</h3>
+    <ol>
+      <li>On the calendar or list, tap <b>+ Invite</b>.</li>
+      <li>Tap <b>🔗 Send invite link</b> (the easiest way).</li>
+      <li>Tap <b>💬 Send via WhatsApp</b>, pick the person and send.</li>
+      <li>The person taps the link, signs in with their account and is in the group.</li>
+    </ol>
+    <figure><img src="tutorial/09-convidar.jpg" alt="Invite" loading="lazy"><figcaption>Invite by link (recommended) or by email</figcaption></figure>
+    <figure><img src="tutorial/10-whatsapp.jpg" alt="Send via WhatsApp" loading="lazy"><figcaption>Message ready to send via WhatsApp</figcaption></figure>
+    <div class="tip">📧 Someone who signed up with a Yahoo/Hotmail email and hasn't confirmed it <b>won't see email invitations</b>. That's why the <b>invite link</b> is always better.</div>
+    <h3>When you're invited</h3>
+    <p>A notice shows at the top of every screen: “💌 <b>Someone invited you to…</b>” with an <b>Accept</b> button. If you had an empty calendar or list of your own, the app offers <b>🗑️ Delete the empty ones</b> to avoid confusion.</p>
+    <h3>Buttons on each calendar or list (owner only)</h3>
+    <ul>
+      <li><b>✏️ Name and color</b>: changes only the name and color. There you'll also find <b>Change invite link</b> (the old one stops working).</li>
+      <li><b>🗑️ Delete calendar / Delete list</b>: deletes everything, for everyone in it. It always asks for confirmation.</li>
+      <li><b>Leave</b>: for non-owners, leaves the group without deleting anything.</li>
+    </ul>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <section id="sync">
+    <h2>🔄 Calendar on iPhone and Google</h2>
+    <p class="sub">Appointments show up by themselves in the iPhone Calendar and Google Calendar.</p>
+    <ol>
+      <li>In the <b>Family</b> tab, on the calendar, tap <b>🔄 Sync</b> (the owner turns it on once).</li>
+      <li>On iPhone: <b>📱 Subscribe on iPhone / iPad / Mac</b> → <b>Subscribe</b> → <b>Add</b>.</li>
+      <li>On Google: <b>📅 Subscribe in Google Calendar</b> → <b>Add</b>.</li>
+    </ol>
+    <figure><img src="tutorial/11-sync.jpg" alt="Sync" loading="lazy"><figcaption>Calendar subscription on iPhone and Google</figcaption></figure>
+    <ul>
+      <li>Anything created, changed, postponed or deleted in the app shows up there by itself (iPhone refreshes every 15 minutes or more).</li>
+      <li>Renaming in the app doesn't create another calendar on iPhone; to rename it there, rename it on the iPhone itself.</li>
+      <li>If you delete the calendar, remove the subscription on iPhone in <b>Settings → Calendar → Accounts → Subscribed Calendars</b>.</li>
+      <li>To get alarms on iPhone, open the subscription details and turn off <b>Remove Alerts</b>.</li>
+    </ul>
+    <div class="tip">🔒 The subscription address is <b>secret</b>: don't share it, because anyone with it can see the appointments.</div>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <section id="country">
+    <h2>🌎 Brazil and United States</h2>
+    <p class="sub">Use the app shopping in Brazil (R$) and in the US (US$), with a flag on every product.</p>
+    <h3>Choose where you're shopping</h3>
+    <ol>
+      <li>At the top of the screen, tap the <b>flag</b> (🇧🇷 or 🇺🇸), next to the <b>?</b>.</li>
+      <li>Choose <b>🇧🇷 Brazil</b> or <b>🇺🇸 United States</b>.</li>
+      <li>From then on, what you add gets that country's flag, and prices are in <b>R$</b> or <b>US$</b>.</li>
+    </ol>
+    <h3>The flags</h3>
+    <ul>
+      <li>Every pantry product, list item and appointment shows its flag: <b>🇧🇷</b>, <b>🇺🇸</b> or both <b>🇧🇷🇺🇸</b> when it exists in both countries. Brazil always comes first.</li>
+      <li>To change it by hand, open the item and tap <b>🇧🇷 Brazil</b> and/or <b>🇺🇸 United States</b> (you can turn on both).</li>
+      <li>If a Brazilian product is bought in the US (or the other way around), it gets both flags by itself.</li>
+    </ul>
+    <h3>Filter by country</h3>
+    <p>At the top of Calendar, Shopping and Pantry you'll see <b>Show: 🌎 All · 🇧🇷 Brazil · 🇺🇸 USA</b>. An item from both countries appears in either filter. This filter only shows up once there's something from the US (or when you choose 🇺🇸 on the flag).</p>
+    <h3>Prices and currencies</h3>
+    <ul>
+      <li>The list total splits currencies, for example <b>R$ 120,00 + US$ 35.00</b>.</li>
+      <li>In <b>Compare prices</b>, each store shows its country's flag.</li>
+      <li>US units available: <b>lb</b>, <b>oz</b>, <b>fl oz</b>, <b>gal</b> and <b>ct</b>.</li>
+    </ul>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <section id="language">
+    <h2>🌐 Language</h2>
+    <p class="sub">The app works in English and Portuguese.</p>
+    <ol>
+      <li>Go to the <b>Family</b> tab → <b>Appearance</b>.</li>
+      <li>Under <b>🌐 Idioma / Language</b>, choose <b>🇺🇸 English</b>, <b>🇧🇷 Português</b> or <b>Auto</b> (follows the phone's language).</li>
+      <li>The app reloads in the chosen language. Each person chooses on their own phone; the family's data stays the same for everyone.</li>
+    </ol>
+    <p>Dates, numbers and weekdays follow the chosen language. Language and country are separate: you can use the app in English while shopping in Brazil, or in Portuguese while shopping in the US.</p>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <section id="admin">
+    <h2>🛡️ Administrator</h2>
+    <p class="sub">Shows only for the app administrator.</p>
+    <ul>
+      <li>Overall numbers: users, active today and this week, calendars, events, lists and items.</li>
+      <li>Each user: last access, device, app version, groups and <b>View activity</b>.</li>
+      <li><b>🔒 Block access</b> for someone and <b>Make admin</b>.</li>
+      <li><b>Recent activity</b>: who created, changed, completed or postponed what, and when.</li>
+      <li><b>Maintenance</b>: clear records older than 90 days.</li>
+    </ul>
+    <a class="top-link" href="#">↑ back to top</a>
+  </section>
+
+  <footer>Family App · Guide · Developed by Sidnei de Almeida</footer>
+</main>
+<div class="zoom" id="zoom"><img alt=""></div>
+<script>
+  const z = document.getElementById("zoom"), zi = z.querySelector("img");
+  document.querySelectorAll("figure img").forEach((im) => im.onclick = () => { zi.src = im.src; z.style.display = "flex"; });
+  z.onclick = () => { z.style.display = "none"; };
+</script>
+</body>
+</html>
