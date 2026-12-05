@@ -206,7 +206,7 @@ async function buildPlan(env, old) {
   const groups = await runQuery(env, "", { from: [{ collectionId: "groups" }], where: fEq("type", "calendar") });
   const users = {};
   const tgUsers = await runQuery(env, "", { from: [{ collectionId: "users" }], where: fOp("notify", "EQUAL", true) });
-  for (const u of tgUsers) users[u.id] = { name: u.name || "", tg: u.tgChat || null, fcm: u.fcmTokens || [], lang: u.lang || "pt", tz: u.tz || DEF_TZ, daily: u.tgDaily !== false, push: u.pushOn !== false };
+  for (const u of tgUsers) users[u.id] = { name: u.name || "", tg: u.tgChat || null, fcm: u.fcmTokens || [], lang: u.lang || "pt", tz: u.tz || DEF_TZ, daily: u.tgDaily !== false, dailyAt: /^\d{2}:\d{2}$/.test(u.tgDailyAt || "") ? u.tgDailyAt : "07:00", push: u.pushOn !== false };
   const rem = [], days = [];
   for (const g of groups) {
     const members = (g.memberIds || []).filter((u) => users[u]);
@@ -257,10 +257,10 @@ async function tick(env) {
       if (u.push && u.fcm?.length) await pushReminder(env, uid, u, r).catch((e) => console.log("push send", e));
     }
   }
-  // Resumo da manhã (Telegram), às 7h no fuso de cada pessoa
+  // Resumo do dia (Telegram), no horário escolhido por cada pessoa (padrão 7h), no fuso dela
   for (const [uid, u] of Object.entries(plan.users)) {
     if (!u.tg || !u.daily) continue;
-    if (localHm(now, u.tz) !== "07:00") continue;
+    if (localHm(now, u.tz) !== (u.dailyAt || "07:00")) continue;
     const key = "daily/" + uid + "/" + localYmd(now, u.tz);
     if (plan.sent[key]) continue;
     plan.sent[key] = now; changed = true;
@@ -273,7 +273,7 @@ async function tick(env) {
 const T = {
   pt: { today: "hoje", tomorrow: "amanhã", allday: "dia inteiro", at: "às", done: "✅ Cumprido", h1: "⏰ +1 hora", d1: "📅 Amanhã", open: "Abrir o app",
     doneBy: (n) => `✅ Cumprido por ${n}`, postponed: (w) => `⏰ Adiado para ${w}`, already: "Esse compromisso já tinha sido alterado.",
-    linked: (n) => `✅ Pronto, ${n}! Este Telegram está ligado ao App Família.\n\nVocê vai receber aqui os lembretes da agenda, com botões para marcar como cumprido ou adiar, e um resumo do dia às 7h.\n\nComandos: /hoje /amanha /lista /estoque`,
+    linked: (n) => `✅ Pronto, ${n}! Este Telegram está ligado ao App Família.\n\nVocê vai receber aqui os lembretes da agenda, com botões para marcar como cumprido ou adiar, e um resumo do dia de manhã (o horário você escolhe no app: Família → 🔔 Avisos).\n\nComandos: /hoje /amanha /lista /estoque`,
     notLinked: "Olá! Para receber os lembretes, abra o App Família → aba Família → 🔔 Avisos → Conectar Telegram.",
     badLink: "Este link de conexão não vale mais. Gere um novo no App Família (Família → 🔔 Avisos → Conectar Telegram).",
     dailyHead: (d) => `☀️ <b>Bom dia! Resumo de ${d}</b>`, noEvents: "Nenhum compromisso hoje.", events: "📅 <b>Compromissos</b>",
@@ -283,7 +283,7 @@ const T = {
     dayHead: (d) => `📅 <b>${d}</b>`, unknown: "Comandos: /hoje /amanha /lista /estoque" },
   en: { today: "today", tomorrow: "tomorrow", allday: "all day", at: "at", done: "✅ Done", h1: "⏰ +1 hour", d1: "📅 Tomorrow", open: "Open the app",
     doneBy: (n) => `✅ Done by ${n}`, postponed: (w) => `⏰ Postponed to ${w}`, already: "This appointment had already been changed.",
-    linked: (n) => `✅ All set, ${n}! This Telegram is linked to the Family App.\n\nYou'll get calendar reminders here, with buttons to mark them done or postpone, and a daily summary at 7 am.\n\nCommands: /hoje (today) /amanha (tomorrow) /lista (list) /estoque (pantry)`,
+    linked: (n) => `✅ All set, ${n}! This Telegram is linked to the Family App.\n\nYou'll get calendar reminders here, with buttons to mark them done or postpone, and a morning daily summary (choose the time in the app: Family → 🔔 Alerts).\n\nCommands: /hoje (today) /amanha (tomorrow) /lista (list) /estoque (pantry)`,
     notLinked: "Hi! To get reminders, open the Family App → Family tab → 🔔 Alerts → Connect Telegram.",
     badLink: "This connection link is no longer valid. Create a new one in the Family App (Family → 🔔 Alerts → Connect Telegram).",
     dailyHead: (d) => `☀️ <b>Good morning! Summary for ${d}</b>`, noEvents: "No appointments today.", events: "📅 <b>Appointments</b>",
