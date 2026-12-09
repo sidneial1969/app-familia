@@ -280,6 +280,9 @@ export const EN = {
   "Novo campo \"De quem é\" ao criar ou editar um compromisso: dá para lançar um compromisso que pertence a outra pessoa da agenda": "New \"Whose is it\" field when creating or editing an appointment: you can add an appointment that belongs to someone else in the calendar",
   "O nome também aparece no Telegram e na notificação": "The name also shows on Telegram and in notifications",
   "De quem é": "Whose is it",
+  "Toda atualização agora registra sozinha a versão, a data e a hora (rodapé e Novidades), inclusive as do Telegram e da notificação": "Every update now records its version, date and time automatically (footer and What's new), including Telegram and notification updates",
+  "Nome de quem é o compromisso não fica mais riscado quando o compromisso é cumprido": "The name of whose appointment it is is no longer crossed out when the appointment is done",
+  "Melhorias nos avisos do Telegram e da notificação": "Improvements to Telegram and notification alerts", "Tutorial atualizado": "Tutorial updated", "Ajustes e correções": "Tweaks and fixes",
   // ---- avisos ----
   "Avisos": "Alerts", "Lembretes da agenda mesmo com o app fechado.": "Calendar reminders even with the app closed.",
   "📱 Notificação neste aparelho": "📱 Notifications on this device", "✈️ Telegram": "✈️ Telegram", "Ativar": "Turn on", "Desligar": "Turn off", "Conectar": "Connect",

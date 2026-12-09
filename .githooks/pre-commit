@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# App Família — carimbo automático de versão.
+# Em todo commit que mexe no app, no servidor de avisos ou nos tutoriais:
+#   • APP_BUILD recebe a data e hora atuais (horário de Cuiabá);
+#   • se a versão não foi aumentada à mão, sobe o último número (1.21.0 → 1.21.1)
+#     e entra uma linha em Novidades;
+#   • o cache do service worker muda junto, para o celular baixar a versão nova.
+# Ativar num clone novo:  git config core.hooksPath .githooks
+import re, subprocess, sys, datetime
+try:
+    from zoneinfo import ZoneInfo
+    now = datetime.datetime.now(ZoneInfo("America/Cuiaba"))
+except Exception:
+    now = datetime.datetime.utcnow() - datetime.timedelta(hours=4)
+sh = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout
+staged = [f for f in sh("git", "diff", "--cached", "--name-only").split("\n") if f]
+WATCH = ("index.html", "avisos-worker.js", "sw.js", "tutorial.html", "tutorial-en.html", "i18n.js", "manifest.webmanifest", "firestore.rules")
+if not any(f in WATCH or f.startswith("icones/") or f.startswith("tutorial/") for f in staged):
+    sys.exit(0)
+s = open("index.html", encoding="utf-8").read()
+head = sh("git", "show", "HEAD:index.html")
+ver = re.search(r'const APP_VERSION = "([^"]+)";', s).group(1)
+hv = re.search(r'const APP_VERSION = "([^"]+)";', head)
+old_build = re.search(r'const APP_BUILD = "([^"]*)";', s).group(1)
+stamp = now.strftime("%d/%m/%Y %H:%M")
+if hv and hv.group(1) == ver:
+    a, b, c = (ver.split(".") + ["0", "0"])[:3]
+    new = f"{a}.{b}.{int(c) + 1}"
+    only = set(staged) - {"index.html"}
+    if staged and all(f == "avisos-worker.js" for f in staged):
+        item = "Melhorias nos avisos do Telegram e da notificação"
+    elif staged and all(f.startswith("tutorial") for f in staged):
+        item = "Tutorial atualizado"
+    else:
+        item = "Ajustes e correções"
+    s = s.replace(f'const APP_VERSION = "{ver}";', f'const APP_VERSION = "{new}";', 1)
+    top = re.search(r'\{ v: "[^"]+", d: APP_BUILD, items: \[', s)
+    if top:
+        s = s[:top.start()] + top.group(0).replace("d: APP_BUILD", f'd: "{old_build}"') + s[top.end():]
+    s = re.sub(r'(const CHANGELOG = \[\n)', lambda m: m.group(1) + f'  {{ v: "{new}", d: APP_BUILD, items: ["{item}"] }},\n', s, count=1)
+    ver = new
+s = re.sub(r'const APP_BUILD = "[^"]*";', f'const APP_BUILD = "{stamp}";', s, count=1)
+open("index.html", "w", encoding="utf-8").write(s)
+try:
+    w = open("sw.js", encoding="utf-8").read()
+    w = re.sub(r'const CACHE = "familia-[^"]*"', f'const CACHE = "familia-{ver}"', w, count=1)
+    open("sw.js", "w", encoding="utf-8").write(w)
+except FileNotFoundError:
+    pass
+subprocess.run(["git", "add", "index.html", "sw.js"])
+print(f"App Família: v{ver} · {stamp}")
