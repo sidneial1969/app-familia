@@ -283,6 +283,10 @@ export const EN = {
   "Toda atualização agora registra sozinha a versão, a data e a hora (rodapé e Novidades), inclusive as do Telegram e da notificação": "Every update now records its version, date and time automatically (footer and What's new), including Telegram and notification updates",
   "Nome de quem é o compromisso não fica mais riscado quando o compromisso é cumprido": "The name of whose appointment it is is no longer crossed out when the appointment is done",
   "Melhorias nos avisos do Telegram e da notificação": "Improvements to Telegram and notification alerts", "Tutorial atualizado": "Tutorial updated", "Ajustes e correções": "Tweaks and fixes",
+  "Admin: nova seção \"Acessos ao app\" com quem abriu o app, dia, hora e aparelho (últimos 14 dias), e botão \"Ver acessos\" em cada usuário": "Admin: new \"App visits\" section showing who opened the app, day, time and device (last 14 days), and a \"View visits\" button on each user",
+  "Acesso também é registrado quando a pessoa volta ao app depois de 30 minutos (celular com o app aberto em segundo plano)": "A visit is also recorded when someone returns to the app after 30 minutes (phone with the app open in the background)",
+  "Acessos ao app": "App visits", "Quem abriu o app, quando e em qual aparelho (últimos 14 dias). Toque num nome para ver todos os acessos da pessoa.": "Who opened the app, when and on which device (last 14 days). Tap a name to see all of that person's visits.",
+  "Ver acessos": "View visits", "entrou (fez login)": "signed in", "abriu o app": "opened the app", "Nenhum acesso no período.": "No visits in this period.", "Ontem": "Yesterday",
   // ---- avisos ----
   "Avisos": "Alerts", "Lembretes da agenda mesmo com o app fechado.": "Calendar reminders even with the app closed.",
   "📱 Notificação neste aparelho": "📱 Notifications on this device", "✈️ Telegram": "✈️ Telegram", "Ativar": "Turn on", "Desligar": "Turn off", "Conectar": "Connect",

@@ -485,6 +485,9 @@
       <div class="stats" id="admStats1"></div>
       <div class="stats" id="admStats2"></div>
       <div class="card"><div class="row"><b class="grow">Acessos por dia</b><span class="muted small">últimos 14 dias</span></div><div class="chart" id="admChart"></div></div>
+      <div class="section-title">Acessos ao app<span class="grow"></span><select id="admAccFilter" style="width:auto;padding:6px 10px;font-size:13px"></select></div>
+      <div class="muted small" style="margin:-4px 0 8px">Quem abriu o app, quando e em qual aparelho (últimos 14 dias). Toque num nome para ver todos os acessos da pessoa.</div>
+      <div class="card flush" id="admAccess"></div>
       <div class="section-title">Usuários <span class="count" id="admUserCount">0</span></div>
       <div id="admUsers"></div>
       <div class="section-title">Atividade recente<span class="grow"></span><select id="admLogFilter" style="width:auto;padding:6px 10px;font-size:13px"></select></div>
@@ -567,10 +570,14 @@ if (LANG === "en") {
 // =====================================================================
 // VERSÃO — atualize a cada publicação
 // =====================================================================
-const APP_VERSION = "1.21.1";
-const APP_BUILD = "08/12/2026 21:02";
+const APP_VERSION = "1.22.0";
+const APP_BUILD = "08/12/2026 21:09";
 const CHANGELOG = [
-  { v: "1.21.1", d: APP_BUILD, items: [
+  { v: "1.22.0", d: APP_BUILD, items: [
+    "Admin: nova seção \"Acessos ao app\" com quem abriu o app, dia, hora e aparelho (últimos 14 dias), e botão \"Ver acessos\" em cada usuário",
+    "Acesso também é registrado quando a pessoa volta ao app depois de 30 minutos (celular com o app aberto em segundo plano)",
+  ] },
+  { v: "1.21.1", d: "08/12/2026 21:02", items: [
     "Toda atualização agora registra sozinha a versão, a data e a hora (rodapé e Novidades), inclusive as do Telegram e da notificação",
     "Nome de quem é o compromisso não fica mais riscado quando o compromisso é cumprido",
   ] },
@@ -1094,6 +1101,7 @@ onAuthStateChanged(auth, async (user) => {
   } catch (e) { console.warn(e); }
   if (!sessionStorage.getItem("af_session")) {
     sessionStorage.setItem("af_session", "1");
+    localStorage.setItem("af_lastAcc", String(Date.now()));
     logAction(sessionStorage.getItem("af_justLogged") ? "login" : "acesso");
   }
   sessionStorage.removeItem("af_justLogged");
@@ -1941,6 +1949,15 @@ function exportModal() {
     };
   });
 }
+// Registra um novo acesso quando a pessoa volta ao app depois de 30 minutos ou mais (no celular o app fica aberto em segundo plano)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !S.user) return;
+  const last = Number(localStorage.getItem("af_lastAcc") || 0);
+  if (Date.now() - last < 30 * 60000) return;
+  localStorage.setItem("af_lastAcc", String(Date.now()));
+  logAction("acesso");
+  updateDoc(doc(db, "users", S.user.uid), { lastSeen: serverTimestamp(), lastDevice: deviceName(), appVersion: APP_VERSION, accessCount: increment(1) }).catch(() => {});
+});
 // ---------- Avisos com o app fechado: notificação (FCM) e Telegram ----------
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -3638,12 +3655,18 @@ function renderAdmin() {
       ${u.uid !== SUPER_ADMIN_UID && u.uid !== S.user.uid ? `<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
         <button class="btn small ${u.blocked ? "" : "danger"}" data-block="${u.uid}">${u.blocked ? "🔓 Liberar acesso" : "🔒 Bloquear acesso"}</button>
         <button class="btn small" data-adm="${u.uid}">${A.adminEmails.includes((u.email || "").toLowerCase()) ? "Remover admin" : "Tornar admin"}</button>
-        <button class="btn small ghost" data-ulog="${u.uid}">Ver atividade</button></div>` : `<div class="row" style="margin-top:12px"><button class="btn small ghost" data-ulog="${u.uid}">Ver atividade</button></div>`}
+        <button class="btn small ghost" data-uacc="${u.uid}">Ver acessos</button>
+        <button class="btn small ghost" data-ulog="${u.uid}">Ver atividade</button></div>` : `<div class="row" style="margin-top:12px;gap:8px"><button class="btn small ghost" data-uacc="${u.uid}">Ver acessos</button><button class="btn small ghost" data-ulog="${u.uid}">Ver atividade</button></div>`}
     </div>`;
   }).join("") || `<div class="card empty">Nenhum usuário.</div>`;
   $("admUsers").querySelectorAll("[data-block]").forEach((b) => b.onclick = () => toggleBlock(A.users.find((u) => u.uid === b.dataset.block)));
   $("admUsers").querySelectorAll("[data-adm]").forEach((b) => b.onclick = () => toggleAdmin(A.users.find((u) => u.uid === b.dataset.adm)));
+  $("admUsers").querySelectorAll("[data-uacc]").forEach((b) => b.onclick = () => { $("admAccFilter").value = b.dataset.uacc; renderAdminAccess(); $("admAccess").scrollIntoView({ behavior: "smooth", block: "start" }); });
   $("admUsers").querySelectorAll("[data-ulog]").forEach((b) => b.onclick = () => { $("admLogFilter").value = b.dataset.ulog; renderAdminLogs(); $("admLogs").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  // Acessos ao app
+  const asel = $("admAccFilter").value || "";
+  $("admAccFilter").innerHTML = `<option value="">Todos</option>` + users.map((u) => `<option value="${u.uid}" ${u.uid === asel ? "selected" : ""}>${esc(u.name || u.email)}</option>`).join("");
+  renderAdminAccess();
   // Filtro de atividades
   const sel = $("admLogFilter").value || "";
   $("admLogFilter").innerHTML = `<option value="">Todos</option>` + users.map((u) => `<option value="${u.uid}" ${u.uid === sel ? "selected" : ""}>${esc(u.name || u.email)}</option>`).join("");
@@ -3661,9 +3684,23 @@ function renderAdmin() {
     Registros carregados (14 dias): ${A.logs.length}<br>
     Administradores extras: ${A.adminEmails.length ? A.adminEmails.map(esc).join(", ") : "nenhum"}</div>`;
 }
+function renderAdminAccess() {
+  const f = $("admAccFilter").value;
+  const acc = A.logs.filter((l) => (l.action === "acesso" || l.action === "login") && (!f || l.uid === f));
+  let lastDay = "";
+  $("admAccess").innerHTML = acc.length ? acc.slice(0, f ? 300 : 120).map((l) => {
+    const d = tsDate(l.at), k = d ? ymd(d) : "";
+    const head = k !== lastDay ? (lastDay = k, `<div class="muted small" style="padding:10px 14px 4px;font-weight:700">${d ? (k === ymd(new Date()) ? "Hoje" : k === ymd(addDays(new Date(), -1)) ? "Ontem" : d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })) : ""}</div>`) : "";
+    return head + `<div class="log" data-acc="${esc(l.uid)}" style="cursor:pointer">${avatarHtml(l.name, A.users.find((u) => u.uid === l.uid)?.photo || "", "sm")}<div class="grow">
+      <div><b>${esc(l.name || "")}</b> <span class="muted">${l.action === "login" ? "entrou (fez login)" : "abriu o app"}</span></div>
+      <div class="muted small">${d ? d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : ""} · ${esc(l.device || "")}${l.version ? " · v" + esc(l.version) : ""}</div></div></div>`;
+  }).join("") : `<div class="empty">Nenhum acesso no período.</div>`;
+  $("admAccess").querySelectorAll("[data-acc]").forEach((el) => el.onclick = () => { $("admAccFilter").value = el.dataset.acc; renderAdminAccess(); });
+}
+$("admAccFilter").onchange = renderAdminAccess;
 function renderAdminLogs() {
   const f = $("admLogFilter").value;
-  const logs = A.logs.filter((l) => !f || l.uid === f).slice(0, 80);
+  const logs = A.logs.filter((l) => l.action !== "acesso" && l.action !== "login" && (!f || l.uid === f)).slice(0, 80);
   $("admLogs").innerHTML = logs.length ? logs.map((l) => `<div class="log">${avatarHtml(l.name, "", "sm")}<div class="grow">
       <div><b>${esc(l.name || "")}</b> ${esc(ACTION_LABEL[l.action] || l.action)}${l.detail ? ` <span class="muted">· ${esc(l.detail)}</span>` : ""}</div>
       <div class="muted small">${fmtDT(tsDate(l.at))} · ${esc(l.device || "")}</div></div></div>`).join("") : `<div class="empty">Nenhuma atividade.</div>`;
